@@ -1,0 +1,682 @@
+{
+ "version": 1,
+ "revalidate": [
+  {
+   "name": "allow_all_checks_pass",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "ALLOW",
+    "reason": "OK"
+   }
+  },
+  {
+   "name": "kill_switch_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": true,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "KILL_SWITCH"
+   }
+  },
+  {
+   "name": "no_watermark_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": null,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "NO_WATERMARK"
+   }
+  },
+  {
+   "name": "stale_watermark_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999879999,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "STALE_WATERMARK"
+   }
+  },
+  {
+   "name": "watermark_at_limit_allows",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999880000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "ALLOW",
+    "reason": "OK"
+   }
+  },
+  {
+   "name": "suppressed_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-sup",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "SUPPRESSED"
+   }
+  },
+  {
+   "name": "older_version_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 4
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "VERSION_MISMATCH"
+   }
+  },
+  {
+   "name": "newer_version_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 6
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "VERSION_MISMATCH"
+   }
+  },
+  {
+   "name": "no_lock_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {}
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "NO_LOCK"
+   }
+  },
+  {
+   "name": "other_job_lock_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j2",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "NO_LOCK"
+   }
+  },
+  {
+   "name": "expired_lock_holds",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000000000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "NO_LOCK"
+   }
+  },
+  {
+   "name": "stale_fence_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 2,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "STALE_FENCE"
+   }
+  },
+  {
+   "name": "future_fence_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 4,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "STALE_FENCE"
+   }
+  },
+  {
+   "name": "missing_field_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "BAD_REQUEST"
+   }
+  },
+  {
+   "name": "string_token_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": "3",
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "BAD_REQUEST"
+   }
+  },
+  {
+   "name": "bool_version_denies",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": true
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "BAD_REQUEST"
+   }
+  },
+  {
+   "name": "kill_switch_beats_suppression",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": true,
+    "watermark_ms": 1799999999000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-sup",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "DENY",
+    "reason": "KILL_SWITCH"
+   }
+  },
+  {
+   "name": "stale_watermark_beats_allow",
+   "now_ms": 1800000000000,
+   "max_lag_ms": 120000,
+   "state": {
+    "kill_switch": false,
+    "watermark_ms": 1799999500000,
+    "suppression_version": 5,
+    "suppressed": [
+     "h-sup"
+    ],
+    "locks": {
+     "p1": {
+      "job_id": "j1",
+      "fencing_token": 3,
+      "expires_at_ms": 1800000060000
+     }
+    }
+   },
+   "request": {
+    "job_id": "j1",
+    "prospect_key": "p1",
+    "contact_hmac": "h-ok",
+    "fencing_token": 3,
+    "suppression_version": 5
+   },
+   "expect": {
+    "verdict": "HOLD",
+    "reason": "STALE_WATERMARK"
+   }
+  }
+ ],
+ "sync": [
+  {
+   "name": "version_and_watermark_only_move_forward",
+   "start": {
+    "suppression_version": 7,
+    "watermark_ms": 1800000000000
+   },
+   "pushes": [
+    {
+     "watermark_ms": 1799999995000,
+     "suppression_version": 3,
+     "suppress": [
+      "a"
+     ]
+    }
+   ],
+   "expect": {
+    "suppression_version": 7,
+    "watermark_ms": 1800000000000,
+    "suppressed": [
+     "a"
+    ],
+    "kill_switch": false,
+    "locks": {}
+   }
+  },
+  {
+   "name": "suppression_is_add_only_and_locks_follow_order",
+   "start": {},
+   "pushes": [
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 1,
+     "suppress": [
+      "a"
+     ],
+     "locks_upsert": [
+      {
+       "prospect_key": "p",
+       "job_id": "j",
+       "fencing_token": 2,
+       "expires_at_ms": 1800000000001
+      }
+     ]
+    },
+    {
+     "watermark_ms": 1800000000001,
+     "suppression_version": 2,
+     "suppress": [
+      "b"
+     ],
+     "locks_upsert": [
+      {
+       "prospect_key": "p",
+       "job_id": "j",
+       "fencing_token": 1,
+       "expires_at_ms": 1800000000009
+      }
+     ]
+    },
+    {
+     "watermark_ms": 1800000000002,
+     "suppression_version": 2,
+     "locks_release": [
+      {
+       "prospect_key": "p",
+       "job_id": "other"
+      }
+     ],
+     "kill_switch": true
+    }
+   ],
+   "expect": {
+    "suppression_version": 2,
+    "watermark_ms": 1800000000002,
+    "suppressed": [
+     "a",
+     "b"
+    ],
+    "kill_switch": true,
+    "locks": {
+     "p": {
+      "job_id": "j",
+      "fencing_token": 2,
+      "expires_at_ms": 1800000000001
+     }
+    }
+   }
+  },
+  {
+   "name": "release_only_by_owner_job",
+   "start": {},
+   "pushes": [
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 0,
+     "locks_upsert": [
+      {
+       "prospect_key": "p",
+       "job_id": "j",
+       "fencing_token": 1,
+       "expires_at_ms": 1800000000005
+      }
+     ]
+    },
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 0,
+     "locks_release": [
+      {
+       "prospect_key": "p",
+       "job_id": "j"
+      }
+     ]
+    }
+   ],
+   "expect": {
+    "suppression_version": 0,
+    "watermark_ms": 1800000000000,
+    "suppressed": [],
+    "kill_switch": false,
+    "locks": {}
+   }
+  }
+ ]
+}

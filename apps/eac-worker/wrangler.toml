@@ -1,0 +1,18 @@
+# EAC: Execution Authorization Coordinator on Cloudflare Workers Free (SQLite Durable Objects).
+# Secrets (set with `wrangler secret put`, never committed): EAC_SYNC_TOKEN, EAC_REVALIDATE_TOKEN.
+# No KV binding in PR #1. If KV is ever added it is a read-only UI/config cache with zero auth authority.
+name = "core-ops-eac"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+MAX_LAG_MS = "120000"
+
+[[durable_objects.bindings]]
+name = "EAC"
+class_name = "ExecutionAuthCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ExecutionAuthCoordinator"]

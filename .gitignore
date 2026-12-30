@@ -1,0 +1,58 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.dev.vars
+secrets/
+credentials*.json
+service-account*.json
+policy*.json
+!contracts/*.json
+
+# private brain / agent artifacts: never in the public repo
+CLAUDE.local.md
+rulebooks/
+lessons/
+memory/
+*.bundle
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+.coverage
+htmlcov/
+
+# node / workers
+node_modules/
+.wrangler/
+dist/
+coverage/
+
+# data / PII: lead exports and databases never live in git
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+dumps/
+/backups/
+exports/
+
+# os / editors
+.DS_Store
+.idea/
+.vscode/
+
+# test reports
+*-report.xml
