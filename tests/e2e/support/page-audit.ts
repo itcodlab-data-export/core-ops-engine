@@ -13,7 +13,9 @@ export class PageAudit {
     const known = (text: string) => this.expected.some((re) => re.test(text));
     page.on("console", (m) => { if (m.type() === "error" && !known(m.text())) this.consoleErrors.push(m.text()); });
     page.on("pageerror", (e) => this.pageErrors.push(String(e)));
+    const answeredNoContent = new WeakSet<object>();
     page.on("response", (r) => {
+      if (r.status() === 204) answeredNoContent.add(r.request());
       const line = `${r.status()} ${r.request().method()} ${r.url()}`;
       if (r.status() >= 400 && !known(line)) this.networkFailures.push(line);
     });
@@ -21,7 +23,9 @@ export class PageAudit {
       const why = r.failure()?.errorText ?? "failed";
       // Next.js cancels its own link prefetches; that is not a failed response.
       const prefetch = r.headers()["rsc"] !== undefined || new URL(r.url()).searchParams.has("_rsc");
-      if (!(prefetch && why.includes("ERR_ABORTED"))) this.networkFailures.push(`${why} ${r.method()} ${r.url()}`);
+      // Current Chromium also reports a fetch that already got its 204 (no body) as ERR_ABORTED; the answer arrived.
+      const answered = answeredNoContent.has(r);
+      if (!((prefetch || answered) && why.includes("ERR_ABORTED"))) this.networkFailures.push(`${why} ${r.method()} ${r.url()}`);
     });
   }
 }
