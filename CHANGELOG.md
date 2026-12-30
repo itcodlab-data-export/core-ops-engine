@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.3.0 - 2026-12-31 - Master Shift: wave 2 integration (in review)
+- Content of wave PRs #4-#18 (D1-D5, C1-C5, MEGA follow-ups) brought in as one squashed change.
+- Legacy compliance / inbound / scheduler modules moved into their packages; loader shims removed.
+- core_os/backups renamed core_os/backup_vault; reviewed HTTP clients for the ops CLI and DR storage
+  activated as R12 import exceptions; api/requirements.txt merged into requirements.txt.
+- api/live.py mounts the control plane on the live control bridge plus seven extended feeds; the
+  dashboard proxy allows those feeds. Personal names for design gates come from env only.
+- Public gate: exact per-file host exceptions for fixed protocol constants; C3 leak gate strict.
+- Fix: the reaper no longer reports a zombie child as collected.
+- CI adds kv-cache-worker, dashboard and Playwright e2e jobs.
+- Tests (local): pytest 2258 passed, leak gates 93 passed, eac-worker 31, kv-cache-worker 131,
+  dashboard 85 passed; 0 failed / 0 skipped / 0 xfailed.
+
 ## 0.2.1 - 2026-12-30 - Public-repo migration
 - Fresh single-commit history; generic names; no live config, domain, person or client data.
 - core_os/config.py: fail-closed runtime config (env + private policy file outside the repo).

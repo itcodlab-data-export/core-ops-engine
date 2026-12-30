@@ -1,0 +1,13 @@
+# UI cache reader on Cloudflare Workers Free. KV here is a display cache with zero auth / security authority;
+# permits, suppression and the kill switch live only in the EAC Durable Object (apps/eac-worker).
+# No secrets are needed. The worker has no login, so it gets no public URL: reach it through a service binding
+# from the authenticated dashboard backend. Do not add a public route without putting auth in front of it.
+name = "core-ops-kv-cache"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = false
+preview_urls = false
+
+[[kv_namespaces]]
+binding = "UI_CACHE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

@@ -1,0 +1,13 @@
+# Channel policy (meta_official_api). Synthetic template values only.
+contract_version: 1
+channel: meta_official_api
+lane: social
+enabled: false
+official_api_only: true
+requires_hitl: true
+allowed_actions: [publish_owned_post, read_owned_insights, reply_inbound_comment]
+limits:
+  hourly: 2
+  daily: 10
+  weekly: 50
+jurisdictions: [US, IN, UK]

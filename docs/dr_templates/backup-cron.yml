@@ -1,0 +1,67 @@
+# TEMPLATE. Inactive here; activation steps are in DISASTER_RECOVERY.md.
+# Separate from the job queue and the browser workers, so a stuck run there cannot stop backups.
+name: backup-cron
+
+on:
+  schedule:
+    - cron: "0 2 */2 * *" # 02:00 UTC on odd days: at most 48 h apart
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: Also run the restore drill
+        type: boolean
+        default: false
+      archive_cold:
+        description: Also move message bodies older than 90 days to R2
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-cron
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CORE_OS_DSN: ${{ secrets.CORE_OS_DSN }}
+      BACKUP_MASTER_KEY: ${{ secrets.BACKUP_MASTER_KEY }}
+      ROOT_MASTER_KEY_V1: ${{ secrets.ROOT_MASTER_KEY_V1 }} # only compared, to prove the keys differ
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+      GDRIVE_SLOT_1_FILE_ID: ${{ secrets.GDRIVE_SLOT_1_FILE_ID }}
+      GDRIVE_SLOT_2_FILE_ID: ${{ secrets.GDRIVE_SLOT_2_FILE_ID }}
+      GDRIVE_SLOT_3_FILE_ID: ${{ secrets.GDRIVE_SLOT_3_FILE_ID }}
+      GDRIVE_SLOT_4_FILE_ID: ${{ secrets.GDRIVE_SLOT_4_FILE_ID }}
+      RUN_DRILL: ${{ inputs.drill || false }}
+      ARCHIVE_COLD: ${{ inputs.archive_cold || false }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Back up AMB, BDB and HBC
+        run: |
+          if [ "$ARCHIVE_COLD" = "true" ]; then
+            python -m core_os.dr_storage.backup_job --archive-cold
+          else
+            python -m core_os.dr_storage.backup_job
+          fi
+      - name: Restore drill (1st of the month, or on request)
+        run: |
+          if [ "$(date -u +%d)" != "01" ] && [ "$RUN_DRILL" != "true" ]; then
+            echo "no drill today"
+            exit 0
+          fi
+          if [ -n "$R2_BUCKET" ]; then python -m core_os.dr_storage.dr_verifier --from r2; fi
+          if [ -n "$GDRIVE_SLOT_1_FILE_ID" ]; then python -m core_os.dr_storage.dr_verifier --from drive; fi

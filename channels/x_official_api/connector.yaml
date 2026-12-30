@@ -1,0 +1,12 @@
+# Connector contract (x_official_api). Secrets are env var NAMES only; values live in CI secrets / env.
+contract_version: 1
+channel: x_official_api
+auth_mode: official_oauth2
+providers: [x_api_v2]
+api_base_env: CHANNEL_X_API_BASE
+secret_refs:
+  - CHANNEL_X_OAUTH_CLIENT_ID
+  - CHANNEL_X_OAUTH_CLIENT_SECRET
+scopes: [tweet.write, tweet.read, users.read]
+timeout_s: 20
+browser_automation: false

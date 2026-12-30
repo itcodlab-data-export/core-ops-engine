@@ -16,11 +16,11 @@ from typing import Any, Callable, Mapping
 
 import psycopg
 
-from . import outbox, shield
-from .db import Database
-from .eac import EACClient
-from .errors import InboundRejected
-from .upe import record_transition
+from .. import outbox, shield
+from ..db import Database
+from ..eac import EACClient
+from ..errors import InboundRejected
+from ..upe import record_transition
 
 ALLOWED_SOURCES: dict[str, set[str]] = {
     "opt_out": {"mail_provider", "social_provider", "website_a10", "operator"},

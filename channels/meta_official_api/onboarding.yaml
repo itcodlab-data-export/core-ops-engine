@@ -1,0 +1,9 @@
+# Onboarding contract (meta_official_api): owned / authorized accounts only, a person approves every grant.
+contract_version: 1
+channel: meta_official_api
+pipeline:
+  - INIT
+  - HITL_OAUTH_APPROVAL
+  - SECRET_BROKER_VAULT
+approval: human_owner
+warmup_profile: none

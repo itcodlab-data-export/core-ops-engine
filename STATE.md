@@ -4,8 +4,21 @@ Updated: 2026-12-30
 Done: slice 1, distributed execution core (CORE-001..CORE-008).
 Done: slice 2, shield pipeline (CORE-009..CORE-014).
 Done: public-repo migration: fresh history, fail-closed runtime config, hygiene gate, hardened CI.
+In review: Master Shift (wave 2, CORE-015..CORE-026 plus MEGA follow-ups) as one PR, not merged.
 Tests: 0 failed / 0 skipped / 0 xfailed (counts in CHANGELOG).
-Next slice: runtime, watchdog and human approval (CORE-015..CORE-019).
+Next: owner review of the Master Shift PR; then the activation steps below.
+
+## Master Shift (wave 2) contents
+- Runtime sandbox + two-stage reaper, managed HTTP client + gateway watchdog, 7-trigger HITL gate.
+- Channel loader, core cluster, authorized onboarding, cross-account adapters, CD-01..10 deliverability.
+- Control plane API (api/), live control bridge + extended feeds (api/live.py), ops CLI, dashboard,
+  Playwright pack, KV read-only cache worker, encrypted backups + DR storage, heartbeat, dev memory,
+  wiring / webhooks / compliance, inbound loop engines, slot scheduler, soak + telemetry, leak gates.
+
+## Still to activate (owner)
+- docs/dr_templates: backup and heartbeat cron workflows need their secrets before they are copied in.
+- Ports without a source read "not connected": approvals, sync push, EAC lag / quota, adapter health.
+- Channel pause is refused until UPE reads it; operator audit should move to an append-only table.
 
 ## Slice 2 contents
 - Protective layers only: 20 layers enforced, 34 declined. Declined = hides automation or linked
