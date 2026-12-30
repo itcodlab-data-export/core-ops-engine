@@ -264,7 +264,9 @@ export class ControlApiMock {
     if (req.method() === "DELETE") this.signedIn = false;
     else if ((req.postDataJSON() as { token?: string } | null)?.token === CONTROL_TOKEN) this.signedIn = true;
     else return this.send(route, fail(401, "UNAUTHENTICATED"));
-    return route.fulfill({ status: 204 });
+    // The real route answers 204. A route.fulfill() with 204 is reported as net::ERR_ABORTED by current Chromium
+    // even though the page gets the answer, so the stand-in answers 200 with an empty object (res.ok either way).
+    return this.send(route, { status: 200, body: {} });
   }
 
   private reject(route: Route, problem: string): Promise<void> {
