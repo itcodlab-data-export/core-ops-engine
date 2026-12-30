@@ -1,0 +1,13 @@
+# Channel policy (email). Synthetic template values only.
+contract_version: 1
+channel: email
+lane: mail
+enabled: true
+official_api_only: true
+requires_hitl: true
+allowed_actions: [send_owned_mailbox, read_inbound_replies, process_unsubscribe]
+limits:
+  hourly: 10
+  daily: 40
+  weekly: 200
+jurisdictions: [US, IN, UK]

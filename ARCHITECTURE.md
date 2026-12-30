@@ -47,7 +47,7 @@
   subkey = HKDF-SHA256(root, info = branch|account|v<n>); AES-256-GCM with AAD bound to the scope;
   rotation by re-encrypting to the newest version; one-time lease tokens (default 60 s, max 300 s);
   BACKUP_MASTER_KEY must differ from every root key; `RedactingFilter` scrubs logs.
-- **Layer 7 return loop** (`core_os/inbound.py`, `core_os/outbox.py`): inbound events are checked for
+- **Layer 7 return loop** (`core_os/inbound/`, `core_os/outbox.py`): inbound events are checked for
   source allow-list, HMAC signature and a timestamp window, deduplicated by `event_id`, and applied in the
   same transaction as their outbox rows. The dispatcher pushes to EAC `/sync` with bounded retries,
   then DLQ. The watermark sent to EAC never passes the oldest unsent (PENDING or DLQ) event, so a stuck

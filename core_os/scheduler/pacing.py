@@ -11,8 +11,8 @@ from collections import OrderedDict, defaultdict
 from dataclasses import dataclass, field
 from typing import Sequence
 
-from .errors import CapacityExhausted
-from .mbc import Job
+from ..errors import CapacityExhausted
+from ..mbc import Job
 
 SLICE_SECONDS = 600
 MAX_API_SLOTS = 10

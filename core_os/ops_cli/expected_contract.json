@@ -1,0 +1,971 @@
+{
+ "core": {
+  "approvalResult": {
+   "object": {
+    "action": {
+     "enum": [
+      "ABORT_RELEASE_LOCKS",
+      "APPROVE",
+      "REQUEST_TOKEN"
+     ]
+    },
+    "audit": {
+     "object": {
+      "action": "string",
+      "actor": "string",
+      "audit_id": "string",
+      "reason": "string",
+      "recorded_at": "string",
+      "role": {
+       "enum": [
+        "ADMIN",
+        "OPERATOR"
+       ]
+      },
+      "target": "string"
+     }
+    },
+    "locks_released": {
+     "optional": "boolean"
+    },
+    "review_token": {
+     "optional": "string"
+    },
+    "state": {
+     "enum": [
+      "ABORTED",
+      "APPROVED",
+      "EXPIRED_AUTO_ABORT",
+      "IN_REVIEW",
+      "OPEN"
+     ]
+    },
+    "ticket_id": "string"
+   }
+  },
+  "approvals": {
+   "object": {
+    "tickets": {
+     "list": {
+      "object": {
+       "deadline": "string",
+       "opened_at": "string",
+       "reviewer": {
+        "optional": "string"
+       },
+       "state": {
+        "enum": [
+         "ABORTED",
+         "APPROVED",
+         "EXPIRED_AUTO_ABORT",
+         "IN_REVIEW",
+         "OPEN"
+        ]
+       },
+       "subject_ref": "string",
+       "ticket_id": "string",
+       "trigger": {
+        "enum": [
+         "ACCOUNT_OWNERSHIP_MISMATCH",
+         "COMPLIANCE_REVIEW_HOLD",
+         "CONSENT_CONFLICT",
+         "MANUAL_AUTH_RECONSENT",
+         "REPEATED_SECURITY_FAILURES",
+         "TWO_FACTOR_OWNER_VERIFY",
+         "UNKNOWN_SEND_RECONCILIATION"
+        ]
+       }
+      }
+     }
+    },
+    "triggers": {
+     "list": {
+      "enum": [
+       "ACCOUNT_OWNERSHIP_MISMATCH",
+       "COMPLIANCE_REVIEW_HOLD",
+       "CONSENT_CONFLICT",
+       "MANUAL_AUTH_RECONSENT",
+       "REPEATED_SECURITY_FAILURES",
+       "TWO_FACTOR_OWNER_VERIFY",
+       "UNKNOWN_SEND_RECONCILIATION"
+      ]
+     }
+    }
+   }
+  },
+  "channels": {
+   "object": {
+    "adapters": {
+     "list": {
+      "object": {
+       "adapter": "string",
+       "checked_at": {
+        "optional": "string"
+       },
+       "status": {
+        "enum": [
+         "DEGRADED",
+         "DOWN",
+         "HEALTHY",
+         "UNKNOWN"
+        ]
+       }
+      }
+     }
+    },
+    "channels": {
+     "list": {
+      "object": {
+       "account_ref": "string",
+       "channel": "string",
+       "cooldown_until": {
+        "optional": "string"
+       },
+       "status": {
+        "enum": [
+         "ACTIVE",
+         "COOLDOWN",
+         "INACTIVE",
+         "RETIRED",
+         "SUSPENDED"
+        ]
+       },
+       "warmup_daily_cap": {
+        "optional": "number"
+       },
+       "warmup_day": {
+        "optional": "number"
+       }
+      }
+     }
+    },
+    "cooldown_tiers": {
+     "list": {
+      "object": {
+       "cooldown_hours": {
+        "optional": "number"
+       },
+       "strike": "number"
+      }
+     }
+    },
+    "warmup_tiers": {
+     "list": {
+      "object": {
+       "below_age_days": "number",
+       "max_sends_per_day": "number"
+      }
+     }
+    }
+   }
+  },
+  "gates": {
+   "object": {
+    "channels": {
+     "list": {
+      "object": {
+       "channel": "string",
+       "paused": "boolean",
+       "reason": {
+        "optional": "string"
+       },
+       "since": {
+        "optional": "string"
+       }
+      }
+     }
+    },
+    "deliverability": {
+     "list": {
+      "object": {
+       "check_id": "string",
+       "checked_at": {
+        "optional": "string"
+       },
+       "name": {
+        "optional": "string"
+       },
+       "status": {
+        "enum": [
+         "FAIL",
+         "PASS",
+         "UNKNOWN"
+        ]
+       }
+      }
+     }
+    },
+    "gates": {
+     "list": {
+      "object": {
+       "gate": "number",
+       "layers": {
+        "list": {
+         "object": {
+          "layer_id": "string",
+          "name": "string",
+          "status": {
+           "enum": [
+            "DECLINED",
+            "PROTECTIVE"
+           ]
+          }
+         }
+        }
+       },
+       "name": "string"
+      }
+     }
+    },
+    "rate_limits": {
+     "map": "number"
+    },
+    "rollout": {
+     "list": {
+      "object": {
+       "branch": "string",
+       "platform": "string",
+       "wave": "number"
+      }
+     }
+    },
+    "safety_guard": {
+     "object": {
+      "sha256": {
+       "map": "string"
+      },
+      "status": {
+       "enum": [
+        "MATCH",
+        "SAFETY_LOCK_MISMATCH",
+        "SAFETY_LOCK_UNREADABLE"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "killSwitchResult": {
+   "object": {
+    "audit": {
+     "object": {
+      "action": "string",
+      "actor": "string",
+      "audit_id": "string",
+      "reason": "string",
+      "recorded_at": "string",
+      "role": {
+       "enum": [
+        "ADMIN",
+        "OPERATOR"
+       ]
+      },
+      "target": "string"
+     }
+    },
+    "engaged": "boolean",
+    "sync": {
+     "enum": [
+      "PENDING_RETRY",
+      "PUSHED"
+     ]
+    }
+   }
+  },
+  "onboardingResult": {
+   "object": {
+    "account_ref": "string",
+    "audit": {
+     "object": {
+      "action": "string",
+      "actor": "string",
+      "audit_id": "string",
+      "reason": "string",
+      "recorded_at": "string",
+      "role": {
+       "enum": [
+        "ADMIN",
+        "OPERATOR"
+       ]
+      },
+      "target": "string"
+     }
+    },
+    "channel": "string",
+    "onboarding_id": "string",
+    "status": {
+     "enum": [
+      "IN_PROGRESS",
+      "PENDING_OWNER_AUTH"
+     ]
+    }
+   }
+  },
+  "ops": {
+   "object": {
+    "a10_inbound": {
+     "list": {
+      "object": {
+       "event_id": "string",
+       "outcome": "string",
+       "received_at": "string"
+      }
+     }
+    },
+    "backups": {
+     "list": {
+      "object": {
+       "last_backup_at": {
+        "optional": "string"
+       },
+       "restore_drills": {
+        "list": {
+         "object": {
+          "performed_at": "string",
+          "status": {
+           "enum": [
+            "FAILED",
+            "OK",
+            "UNKNOWN"
+           ]
+          }
+         }
+        }
+       },
+       "status": {
+        "enum": [
+         "FAILED",
+         "OK",
+         "UNKNOWN"
+        ]
+       },
+       "system": {
+        "enum": [
+         "AMB",
+         "BDB",
+         "HBC"
+        ]
+       }
+      }
+     }
+    },
+    "dev_ledger": {
+     "list": {
+      "object": {
+       "commit_sha": {
+        "optional": "string"
+       },
+       "event_id": "number",
+       "kind": {
+        "enum": [
+         "CI",
+         "MERGE",
+         "NOTE",
+         "PR"
+        ]
+       },
+       "recorded_at": "string",
+       "ref": "string",
+       "status": "string"
+      }
+     }
+    },
+    "suppression": {
+     "object": {
+      "total": "number",
+      "version": "number"
+     }
+    }
+   }
+  },
+  "overview": {
+   "object": {
+    "channels": {
+     "object": {
+      "active": "number",
+      "paused": "number",
+      "total": "number"
+     }
+    },
+    "eac": {
+     "object": {
+      "daily_quota_percent": {
+       "optional": "number"
+      },
+      "max_lag_ms": "number",
+      "stale": "boolean",
+      "watermark_lag_ms": {
+       "optional": "number"
+      }
+     }
+    },
+    "gateway": {
+     "object": {
+      "last_heartbeat_at": {
+       "optional": "string"
+      },
+      "reason": {
+       "optional": "string"
+      },
+      "state": {
+       "enum": [
+        "GATEWAY_DEGRADED",
+        "HEALTHY",
+        "UNKNOWN"
+       ]
+      }
+     }
+    },
+    "generated_at": "string",
+    "kill_switch": {
+     "object": {
+      "changed_at": {
+       "optional": "string"
+      },
+      "engaged": "boolean",
+      "state": {
+       "enum": [
+        "OFF",
+        "ON",
+        "UNKNOWN"
+       ]
+      }
+     }
+    },
+    "kv_cache": {
+     "object": {
+      "read_only": "true",
+      "status": {
+       "enum": [
+        "DEGRADED",
+        "DISABLED",
+        "HEALTHY",
+        "UNKNOWN"
+       ]
+      }
+     }
+    },
+    "neon": {
+     "object": {
+      "budget_cu_hours": "number",
+      "cu_percent": {
+       "optional": "number"
+      },
+      "tier": {
+       "enum": [
+        "HARD_STOP",
+        "NORMAL",
+        "SOFT_STOP",
+        "THROTTLE"
+       ]
+      },
+      "tier_thresholds_percent": {
+       "list": "number"
+      },
+      "used_cu_hours": {
+       "optional": "number"
+      }
+     }
+    }
+   }
+  },
+  "pauseResult": {
+   "object": {
+    "audit": {
+     "object": {
+      "action": "string",
+      "actor": "string",
+      "audit_id": "string",
+      "reason": "string",
+      "recorded_at": "string",
+      "role": {
+       "enum": [
+        "ADMIN",
+        "OPERATOR"
+       ]
+      },
+      "target": "string"
+     }
+    },
+    "channel": "string",
+    "paused": "boolean"
+   }
+  },
+  "reconciliation": {
+   "object": {
+    "execution_ledger": {
+     "list": {
+      "object": {
+       "entry_id": "number",
+       "fencing_token": "number",
+       "from_state": "string",
+       "idempotency_key": "string",
+       "job_id": "string",
+       "reason": "string",
+       "recorded_at": "string",
+       "to_state": "string"
+      }
+     }
+    },
+    "policy_decisions": {
+     "list": {
+      "object": {
+       "decided_at": "string",
+       "decision": {
+        "enum": [
+         "ALLOW",
+         "DENY",
+         "HOLD"
+        ]
+       },
+       "decision_id": "number",
+       "job_id": "string",
+       "jurisdiction": "string",
+       "rule_triggered": "string",
+       "suppression_version": {
+        "optional": "number"
+       }
+      }
+     }
+    },
+    "queue": {
+     "list": {
+      "object": {
+       "branch": "string",
+       "channel": "string",
+       "idempotency_key": "string",
+       "job_id": "string",
+       "provider_check": {
+        "enum": [
+         "NOT_SENT",
+         "SENT",
+         "UNKNOWN"
+        ]
+       },
+       "since": "string",
+       "state": {
+        "enum": [
+         "RECONCILIATION_REQUIRED",
+         "UNKNOWN"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "resolveResult": {
+   "object": {
+    "audit": {
+     "optional": {
+      "object": {
+       "action": "string",
+       "actor": "string",
+       "audit_id": "string",
+       "reason": "string",
+       "recorded_at": "string",
+       "role": {
+        "enum": [
+         "ADMIN",
+         "OPERATOR"
+        ]
+       },
+       "target": "string"
+      }
+     }
+    },
+    "idempotency_key": "string",
+    "job_id": "string",
+    "replayed": "boolean",
+    "state": {
+     "enum": [
+      "ABORTED",
+      "CONFIRMED"
+     ]
+    }
+   }
+  }
+ },
+ "extended": {
+  "channelValidation": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "channels": {
+        "list": {
+         "object": {
+          "channel": "string",
+          "problems": {
+           "list": {
+            "object": {
+             "code": "string",
+             "file": "string",
+             "key": {
+              "optional": "string"
+             }
+            }
+           }
+          },
+          "status": {
+           "enum": [
+            "INVALID",
+            "UNVERIFIED",
+            "VALID"
+           ]
+          }
+         }
+        }
+       },
+       "required_files": {
+        "list": "string"
+       },
+       "validator_connected": "boolean"
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "gateMatrix": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "deliverability": {
+        "object": {
+         "checks": {
+          "list": {
+           "object": {
+            "check_id": "string",
+            "checked_at": {
+             "optional": "string"
+            },
+            "name": {
+             "optional": "string"
+            },
+            "result": {
+             "enum": [
+              "FAIL",
+              "PASS",
+              "UNKNOWN"
+             ]
+            }
+           }
+          }
+         },
+         "code": {
+          "optional": "string"
+         },
+         "connected": "boolean"
+        }
+       },
+       "evaluations": "number",
+       "gates": {
+        "list": {
+         "object": {
+          "gate": "number",
+          "layers": {
+           "list": {
+            "object": {
+             "blocked": "number",
+             "last_evaluated_at": {
+              "optional": "string"
+             },
+             "last_reason": {
+              "optional": "string"
+             },
+             "last_result": {
+              "optional": {
+               "enum": [
+                "BLOCK",
+                "PASS"
+               ]
+              }
+             },
+             "layer_id": "string",
+             "name": "string",
+             "passed": "number",
+             "status": {
+              "enum": [
+               "DECLINED",
+               "PROTECTIVE"
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "registry_errors": "number",
+       "window_hours": "number"
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "rateLimits": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "accounts": {
+        "list": {
+         "object": {
+          "account_ref": "string",
+          "channel": "string",
+          "windows": {
+           "list": {
+            "object": {
+             "at_limit": "boolean",
+             "ceiling": "number",
+             "percent": "number",
+             "used": "number",
+             "window": {
+              "enum": [
+               "daily",
+               "hourly",
+               "pending",
+               "weekly"
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "next_cursor": {
+        "optional": "string"
+       }
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "resolveResult": {
+   "object": {
+    "audit": {
+     "optional": {
+      "object": {
+       "action": "string",
+       "actor": "string",
+       "audit_id": "string",
+       "reason": "string",
+       "recorded_at": "string",
+       "role": {
+        "enum": [
+         "ADMIN",
+         "OPERATOR"
+        ]
+       },
+       "target": "string"
+      }
+     }
+    },
+    "idempotency_key": "string",
+    "job_id": "string",
+    "replayed": "boolean",
+    "state": {
+     "enum": [
+      "ABORTED",
+      "CONFIRMED"
+     ]
+    }
+   }
+  },
+  "reviewLink": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "expires_at": "string",
+       "ticket_id": "string",
+       "url": "string"
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "status": {
+   "object": {
+    "connections": {
+     "map": {
+      "object": {
+       "code": {
+        "optional": "string"
+       },
+       "connected": "boolean"
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "strikes": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "accounts": {
+        "list": {
+         "object": {
+          "account_ref": "string",
+          "channel": "string",
+          "clears_at": {
+           "optional": "string"
+          },
+          "cooldown_until": {
+           "optional": "string"
+          },
+          "remaining_s": {
+           "optional": "number"
+          },
+          "state": {
+           "enum": [
+            "CLEAR",
+            "RETIRED_MANUAL_REVIEW",
+            "STRIKE_1",
+            "STRIKE_2"
+           ]
+          },
+          "strikes": "number"
+         }
+        }
+       },
+       "ladder": {
+        "list": {
+         "object": {
+          "cooldown_hours": {
+           "optional": "number"
+          },
+          "strike": "number"
+         }
+        }
+       },
+       "next_cursor": {
+        "optional": "string"
+       }
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "suppression": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "entries": {
+        "list": {
+         "object": {
+          "contact_ref": "string",
+          "created_at": "string",
+          "reason": "string",
+          "source": "string",
+          "suppression_version": "number"
+         }
+        }
+       },
+       "next_cursor": {
+        "optional": "string"
+       },
+       "scope": {
+        "enum": [
+         "global",
+         "tenant"
+        ]
+       },
+       "suppression_version": {
+        "optional": "number"
+       },
+       "total": {
+        "optional": "number"
+       }
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  },
+  "watchdog": {
+   "object": {
+    "code": {
+     "optional": "string"
+    },
+    "connected": "boolean",
+    "data": {
+     "optional": {
+      "object": {
+       "degraded": "boolean",
+       "heartbeat_age_s": {
+        "optional": "number"
+       },
+       "heartbeat_at": {
+        "optional": "string"
+       },
+       "heartbeat_stale": "boolean",
+       "probes": {
+        "list": {
+         "object": {
+          "latency_ms": {
+           "optional": "number"
+          },
+          "name": "string",
+          "result": {
+           "enum": [
+            "DOWN",
+            "UNKNOWN",
+            "UP"
+           ]
+          }
+         }
+        }
+       },
+       "reason": {
+        "optional": "string"
+       },
+       "state": {
+        "enum": [
+         "GATEWAY_DEGRADED",
+         "HEALTHY",
+         "UNKNOWN"
+        ]
+       }
+      }
+     }
+    },
+    "generated_at": "string"
+   }
+  }
+ }
+}

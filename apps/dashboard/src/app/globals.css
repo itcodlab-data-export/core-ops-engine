@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-canvas: #f5f5f7;
+  --color-line: #e5e5ea;
+  --color-control: #8e8e93;
+  --color-ink: #1d1d1f;
+  --color-muted: #6a6a6f;
+  --color-action: #0071e3;
+  --color-action-deep: #0062c4;
+  --color-alert: #e11d48;
+  --color-alert-deep: #be123c;
+  --color-good: #1b7a3d;
+  --color-warn: #a34a00;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html { background: var(--color-canvas); color: var(--color-ink); -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.47; }
+  h1, h2, h3 { text-wrap: balance; }
+  button:not(:disabled), select, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-action); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(29 29 31 / 0.4); }
+}
+
+@layer components {
+  /* Tables become labelled rows on phones, so nothing scrolls sideways. */
+  @media (max-width: 767px) {
+    .stack-table, .stack-table tbody, .stack-table tr, .stack-table td { display: block; }
+    .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .stack-table tr { padding: 12px 0; border-top: 1px solid var(--color-line); }
+    .stack-table tr:first-child { border-top: 0; }
+    .stack-table td { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; text-align: right; overflow-wrap: anywhere; }
+    .stack-table td::before { content: attr(data-label); flex: none; color: var(--color-muted); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; scroll-behavior: auto !important; }
+}

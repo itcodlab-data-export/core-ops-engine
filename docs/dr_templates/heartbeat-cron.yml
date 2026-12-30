@@ -1,0 +1,45 @@
+# TEMPLATE. Inactive here; activation steps are in DISASTER_RECOVERY.md.
+name: heartbeat-cron
+
+on:
+  schedule:
+    - cron: "30 15 * * *" # 15:30 UTC = 09:00 PM IST; GitHub can start it late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heartbeat-cron
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NTFY_TOPIC_URL: ${{ secrets.NTFY_TOPIC_URL }}
+      CORE_OS_DSN: ${{ secrets.CORE_OS_DSN }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+      GDRIVE_SLOT_1_FILE_ID: ${{ secrets.GDRIVE_SLOT_1_FILE_ID }}
+      GDRIVE_SLOT_2_FILE_ID: ${{ secrets.GDRIVE_SLOT_2_FILE_ID }}
+      GDRIVE_SLOT_3_FILE_ID: ${{ secrets.GDRIVE_SLOT_3_FILE_ID }}
+      GDRIVE_SLOT_4_FILE_ID: ${{ secrets.GDRIVE_SLOT_4_FILE_ID }}
+      CU_USED_HOURS: ${{ vars.CU_USED_HOURS }}
+      REPO_LABEL: core-os
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: Digest and day-45 keepalive check
+        run: |
+          export LAST_COMMIT_EPOCH="$(git log -1 --format=%ct)"
+          python -m core_os.heartbeat.digest_job

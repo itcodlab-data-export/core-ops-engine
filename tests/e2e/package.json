@@ -1,0 +1,21 @@
+{
+  "name": "core-os-e2e",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Playwright desktop + mobile E2E pack for the Core OS control center (CORE-025)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "test:contract": "playwright test specs/api-contract-smoke.spec.ts specs/audit-selfcheck.spec.ts",
+    "stack": "node harness/server.mjs",
+    "test:live": "playwright test --config playwright.live.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "zod": "^4.0.0"
+  }
+}

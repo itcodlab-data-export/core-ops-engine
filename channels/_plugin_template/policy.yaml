@@ -1,0 +1,13 @@
+# Channel policy (_plugin_template). Synthetic template values only.
+contract_version: 1
+channel: _plugin_template
+lane: social
+enabled: false
+official_api_only: true
+requires_hitl: true
+allowed_actions: [read_owned_insights]
+limits:
+  hourly: 0
+  daily: 0
+  weekly: 0
+jurisdictions: [US, IN, UK]

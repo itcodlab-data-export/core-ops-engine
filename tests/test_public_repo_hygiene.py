@@ -64,9 +64,20 @@ URL = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*)://([^\s/\"'<>)\]`$?#{]+)")
 EMAIL = re.compile(r"(?<![\\A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b")
 PHONE = re.compile(r"(?<![\d.])(?:\+91[\s-]?[6-9]\d{9}|\+\d{1,3}[\s-]\d{3,4}[\s-]\d{3,4}[\s-]\d{3,4})(?![\d.])")
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "registry.npmjs.org", "example.com", "example.org", "example.net"}
-# third-party package metadata (registry, funding links) is allowed only inside the npm lockfile
-LOCKFILE = "apps/eac-worker/package-lock.json"
+# third-party package metadata (registry, funding links) is allowed only inside the npm lockfiles
+LOCKFILES = ("apps/eac-worker/package-lock.json", "apps/kv-cache-worker/package-lock.json",
+             "apps/dashboard/package-lock.json", "tests/e2e/package-lock.json")
 LOCKFILE_HOSTS = {"registry.npmjs.org", "github.com", "opencollective.com", "tidelift.com"}
+# Exact file -> host exceptions for fixed public protocol constants (namespace URIs, a provider's own API
+# endpoint). Never a deployment, customer or personal host. Each entry must still be used (test below).
+PROTOCOL_HOSTS = {
+    "apps/dashboard/src/app/icon.svg": {"www.w3.org"},                    # SVG namespace
+    "core_os/adapters/media_adapter.py": {"ns.adobe.com"},                # XMP marker the adapter strips
+    "core_os/dr_storage/google_auth.py": {"oauth2.googleapis.com", "www.googleapis.com"},  # token URL, scope
+    "core_os/dr_storage/drive_slot_rotator.py": {"www.googleapis.com"},   # Drive v3 endpoints
+    "tests/dr_heartbeat_devm/support.py": {"s3.amazonaws.com"},           # S3 XML namespace in the fake
+}
+FILE_HOSTS = {**{lock: LOCKFILE_HOSTS for lock in LOCKFILES}, **PROTOCOL_HOSTS}
 ALLOWED_HOST_SUFFIXES = (".example", ".invalid", ".test", ".localhost", ".example.com", ".example.org")
 
 FORBIDDEN_DIRS = {"rulebooks", "lessons", "memory", "secrets", "dumps", "backups", "exports", ".wrangler"}
@@ -114,7 +125,7 @@ def scan_text(rel: str, text: str) -> list[str]:
     problems = [f"{rel}: {label}" for label, pat in SECRET_PATTERNS.items() if pat.search(text)]
     if blocked_terms(text):
         problems.append(f"{rel}: blocked personal or business term")
-    extra = LOCKFILE_HOSTS if rel == LOCKFILE else set()
+    extra = FILE_HOSTS.get(rel, set())
     for _scheme, raw in URL.findall(text):
         host = _host(raw)
         if host and not _host_ok(host, extra):
@@ -164,6 +175,16 @@ def test_no_secrets_pii_or_business_terms_in_tracked_files():
             continue
         problems += scan_text(rel, text)
     assert not problems, f"{len(problems)} hygiene problem(s): " + "; ".join(problems)
+
+
+def test_host_exceptions_are_exact_and_still_needed():
+    files = set(tracked())
+    for rel, hosts in FILE_HOSTS.items():
+        assert rel in files, f"stale host exception: {rel} is not tracked"
+        if rel not in LOCKFILES:  # lockfiles are generated; their host set is the shared registry list
+            found = {_host(raw) for _scheme, raw in URL.findall((ROOT / rel).read_text(encoding="utf-8"))}
+            assert hosts <= found, f"unused host exception in {rel}"
+        assert not any(h.endswith(("workers.dev", "pages.dev", "vercel.app", "onrender.com")) for h in hosts), rel
 
 
 def test_gitignore_blocks_private_artifacts():

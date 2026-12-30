@@ -1,0 +1,11 @@
+# Onboarding contract (email): owned / authorized accounts only, a person approves every grant.
+contract_version: 1
+channel: email
+pipeline:
+  - INIT
+  - DNS_DELIVERABILITY_CHECK
+  - HITL_OAUTH_APPROVAL
+  - SECRET_BROKER_VAULT
+  - WARMUP_14D_ENROLLED
+approval: human_owner
+warmup_profile: shield_ramp_14d

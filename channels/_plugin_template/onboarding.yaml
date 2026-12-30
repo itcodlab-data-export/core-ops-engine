@@ -1,0 +1,9 @@
+# Onboarding contract (_plugin_template): owned / authorized accounts only, a person approves every grant.
+contract_version: 1
+channel: _plugin_template
+pipeline:
+  - INIT
+  - HITL_OAUTH_APPROVAL
+  - SECRET_BROKER_VAULT
+approval: human_owner
+warmup_profile: none

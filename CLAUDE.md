@@ -30,17 +30,25 @@ Work in slice order. Never start a slice before the previous one is merged and g
 ## Tests (tests first)
 - Python: `python -m pytest -q` (needs Postgres; CORE_OS_TEST_DSN, default host=127.0.0.1 user=postgres).
 - Hygiene: `python -m pytest -q tests/test_public_repo_hygiene.py`.
-- EAC worker: `cd apps/eac-worker && npm ci && npx tsc --noEmit && npx vitest run`.
+- Workers / dashboard: `npm ci && npx tsc --noEmit && npx vitest run` in apps/eac-worker, apps/kv-cache-worker,
+  apps/dashboard (+ `node scripts/anti-slop.ts`, `npx next build`). E2E: tests/e2e (see its harness/).
 - Gate: `python tools/check_pr_rules.py`.
 - Done = 0 failed, 0 skipped, 0 xfailed everywhere + CI green.
 
 ## Layout
 - core_os/config.py (fail-closed runtime config), db.py (short sessions, migrations), mbc.py (queue,
-  fencing, reaper), scheduler.py (slice pacing), cu_guard.py (75/85/95), compliance.py, upe.py (gate +
-  dispatch), eac.py (EAC protocol), shield.py (SH-01..54 engine), safety_guard.py (ceilings, registry, lock),
-  outbox.py (outbox -> EAC /sync, DLQ), inbound.py (return loop), secret_broker.py (HKDF/AES-GCM).
+  fencing, reaper), scheduler/ (pacing.py + slot scheduler), cu_guard.py (75/85/95), compliance/
+  (jurisdiction.py + consent / erasure / suppression), upe.py (gate + dispatch), eac.py (EAC protocol),
+  shield.py (SH-01..54), safety_guard.py (ceilings, registry, lock), outbox.py (outbox -> EAC /sync, DLQ),
+  inbound/ (return_loop.py + event engines), secret_broker.py + secrets_broker/ (HKDF/AES-GCM).
+- core_os wave 2: transport, watchdog, runtime, hitl, adapters, deliverability, cluster, onboarding, wiring,
+  webhooks, backup_vault, dr_storage, heartbeat, dev_memory, control_bridge, ops_cli, audit_export, soak,
+  telemetry, migrations_verifier, release_ops. Network clients only in the R12 IMPORT_EXCEPTIONS files.
+- api/: control plane FastAPI (C2); api/live.py mounts it on core_os.control_bridge + extended feeds.
+- apps/dashboard (Next.js control center), apps/kv-cache-worker (read-only UI cache), tests/e2e (Playwright).
 - apps/eac-worker: Cloudflare Worker + SQLite Durable Object (ExecutionAuthCoordinator).
 - contracts/eac_contract.json: shared EAC cases, replayed by Python and the Worker.
 
 ## Merge
-- Squash-merge only after every CI job (hygiene, python, eac-worker, check_pr_rules) is green.
+- Squash-merge only after every CI job (hygiene, python, eac-worker, kv-cache-worker, dashboard, e2e,
+  check_pr_rules) is green.

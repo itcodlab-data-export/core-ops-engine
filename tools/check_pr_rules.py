@@ -63,7 +63,12 @@ PINNED_PROTECTIVE = {f"SH-{n:02d}" for n in (12, 13, 15, 19, 20, 21, 22, 23, 24,
 FORBIDDEN_IMPORTS = {"smtplib", "imaplib", "socket", "ssl", "http", "urllib", "urllib3", "requests", "httpx",
                      "aiohttp", "curl_cffi", "selenium", "playwright", "patchright", "camoufox", "instagrapi",
                      "twikit", "subprocess", "importlib"}
-IMPORT_EXCEPTIONS = {("core_os/eac.py", "urllib")}  # HTTP client for our own EAC worker only
+# Reviewed stdlib HTTP clients. Each has a 15 s timeout, refuses redirects and is reached only through its own wire.
+IMPORT_EXCEPTIONS = {
+    ("core_os/eac.py", "urllib"),                   # our own EAC worker
+    ("core_os/ops_cli/http_wire.py", "urllib"),     # operator CLI -> control plane API
+    ("core_os/dr_storage/stdlib_http.py", "urllib"),  # backup offload to object storage / Drive
+}
 
 
 def tracked_files() -> list[Path]:
