@@ -31,11 +31,17 @@ class HitlGate:
         self._release: dict[str, ReleaseLocks] = {}  # callbacks still owed one successful call
         self._lock = threading.RLock()
 
-    def get(self, ticket_id: str) -> HitlTicket:
+    def get(self, ticket_id: str, *, tenant_id: str | None = None) -> HitlTicket:
+        """A ticket of another tenant reads exactly like an unknown one (D3 tenant isolation)."""
         with self._lock:
-            if ticket_id not in self._tickets:
+            ticket = self._tickets.get(ticket_id)
+            if ticket is None or (tenant_id is not None and ticket.tenant_id != tenant_id):
                 raise UnknownTicketError(ticket_id)
-            return self._tickets[ticket_id]
+            return ticket
+
+    def for_tenant(self, tenant_id: str) -> "TenantHitl":
+        """The view a caller with one tenant gets: every call checks that the ticket is that tenant's."""
+        return TenantHitl(self, check_ref("tenant_id", tenant_id))
 
     def pending_releases(self) -> tuple[str, ...]:
         with self._lock:
@@ -60,10 +66,11 @@ class HitlGate:
             self._log(ticket.ticket_id, "OPENED", SYSTEM, to_state=ticket.state.value, detail=ticket.trigger.value)
             return ticket
 
-    def begin_review(self, ticket_id: str, *, reviewer: str) -> str:
+    def begin_review(self, ticket_id: str, *, reviewer: str, tenant_id: str | None = None) -> str:
         """OPEN -> IN_REVIEW and hand the reviewer a one-time token. Already in review: a fresh token."""
         check_ref("reviewer", reviewer)
         with self._lock:
+            self.get(ticket_id, tenant_id=tenant_id)  # another tenant's ticket = unknown
             ticket = self._live(ticket_id)
             if ticket.state is TicketState.OPEN:
                 self._move(ticket, TicketState.IN_REVIEW, reviewer)
@@ -71,10 +78,11 @@ class HitlGate:
             self._log(ticket_id, "REVIEW_TOKEN_ISSUED", reviewer)
             return token
 
-    def approve(self, ticket_id: str, *, token: str, reviewer: str) -> HitlTicket:
+    def approve(self, ticket_id: str, *, token: str, reviewer: str, tenant_id: str | None = None) -> HitlTicket:
         """IN_REVIEW -> APPROVED after burning the token. Approving an approved ticket is a no-op."""
         check_ref("reviewer", reviewer)
         with self._lock:
+            self.get(ticket_id, tenant_id=tenant_id)  # another tenant's ticket = unknown
             ticket = self._live(ticket_id, idempotent=TicketState.APPROVED)
             if ticket.state is TicketState.APPROVED:
                 return ticket
@@ -88,10 +96,11 @@ class HitlGate:
             self._release.pop(ticket_id, None)  # approved: the resumed action keeps its locks
             return self._move(ticket, TicketState.APPROVED, reviewer)
 
-    def abort(self, ticket_id: str, *, actor: str, reason: str) -> HitlTicket:
+    def abort(self, ticket_id: str, *, actor: str, reason: str, tenant_id: str | None = None) -> HitlTicket:
         """Abort a live ticket and release its locks. Aborting an aborted ticket only retries the release."""
         check_ref("actor", actor)
         with self._lock:
+            self.get(ticket_id, tenant_id=tenant_id)  # another tenant's ticket = unknown
             ticket = self._live(ticket_id, idempotent=TicketState.ABORTED)
             if ticket.state is not TicketState.ABORTED:
                 self.tokens.revoke(ticket_id)
@@ -147,3 +156,25 @@ class HitlGate:
 
     def _log(self, ticket_id: str, event: str, actor: str, **fields) -> None:
         self.audit.append(ticket_id=ticket_id, event=event, actor=actor, at=self._clock(), **fields)
+
+
+class TenantHitl:
+    """HitlGate bound to one tenant. Ticket ids of other tenants raise UnknownTicketError."""
+
+    def __init__(self, gate: HitlGate, tenant_id: str) -> None:
+        self._gate, self.tenant_id = gate, tenant_id
+
+    def open(self, trigger: HitlTrigger, **kw) -> HitlTicket:
+        return self._gate.open(trigger, tenant_id=self.tenant_id, **kw)
+
+    def get(self, ticket_id: str) -> HitlTicket:
+        return self._gate.get(ticket_id, tenant_id=self.tenant_id)
+
+    def begin_review(self, ticket_id: str, **kw) -> str:
+        return self._gate.begin_review(ticket_id, tenant_id=self.tenant_id, **kw)
+
+    def approve(self, ticket_id: str, **kw) -> HitlTicket:
+        return self._gate.approve(ticket_id, tenant_id=self.tenant_id, **kw)
+
+    def abort(self, ticket_id: str, **kw) -> HitlTicket:
+        return self._gate.abort(ticket_id, tenant_id=self.tenant_id, **kw)

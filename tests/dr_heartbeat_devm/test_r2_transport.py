@@ -141,7 +141,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture()
-def server():
+def server(monkeypatch):
+    from core_os.dr_storage import stdlib_http
+    monkeypatch.setattr(stdlib_http, "ALLOW_LOOPBACK_HTTP", True)  # local test server only
     Handler.seen = []
     httpd = HTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=httpd.serve_forever)
@@ -165,3 +167,23 @@ def test_network_client_over_a_real_socket(server):
 def test_network_client_honours_the_timeout(server):
     with pytest.raises(OSError):
         http_call(Request("POST", server + "/slow", {}, b"hi"), 0.05)
+
+
+# ---------------- C1 network fixes ----------------
+@pytest.mark.parametrize("url", ["http://storage.example/x", "http://127.0.0.1:1/x", "ftp://storage.example/x"])
+def test_network_client_speaks_https_only(url):
+    with pytest.raises(ValueError):
+        http_call(Request("GET", url, {"authorization": "secret"}, b""), 1)
+
+
+def test_network_client_ignores_proxy_variables(server, monkeypatch):
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")  # a proxy would see the credentials
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    assert call(http_call, "x", Request("POST", server + "/a", {"x-test": "1"}, b"hi")).body == b"ok"
+
+
+def test_network_client_refuses_an_oversized_answer(server, monkeypatch):
+    from core_os.dr_storage import stdlib_http
+    monkeypatch.setattr(stdlib_http, "MAX_ANSWER_BYTES", 1)
+    with pytest.raises(StorageError):
+        call(http_call, "x", Request("POST", server + "/a", {"x-test": "1"}, b"hi"))

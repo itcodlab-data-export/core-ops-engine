@@ -2,6 +2,8 @@
 
 Gate R12 forbids network imports in core_os; this file is one of the reviewed exceptions listed in
 IMPORT_EXCEPTIONS (tools/check_pr_rules.py). core_os/ops_cli/wire.py loads it for the API commands.
+Hardened (PR #17 proxy-token leak): proxy variables are ignored (no trust_env), redirects are never followed,
+the target must pass the CLI's own URL rule again here, and transport errors never carry the URL or the token.
 """
 from __future__ import annotations
 
@@ -19,10 +21,19 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None  # a redirect could carry the token to another host
 
 
+class WireError(Exception):
+    """The control API could not be reached. The message names only the error type."""
+
+
 class HttpWire:
     def __init__(self, url: str, token: str) -> None:
-        self._url, self._token = url, token
-        self._open = urllib.request.build_opener(_NoRedirect()).open
+        from .wire import _URL, CliError, _private  # same URL rule as the CLI: https, or http on loopback / tailnet
+        match = _URL.fullmatch(url) if isinstance(url, str) else None
+        if match is None or (match.group(1) == "http" and not _private(match.group(2))):
+            raise CliError("CONTROL_API_URL_INVALID", 3)
+        self._url, self._token = url.rstrip("/"), token
+        # ProxyHandler({}) = trust_env off: an HTTP(S)_PROXY on the machine never sees the bearer token.
+        self._open = urllib.request.build_opener(_NoRedirect(), urllib.request.ProxyHandler({})).open
 
     def __repr__(self) -> str:
         return "HttpWire([REDACTED])"
@@ -39,9 +50,12 @@ class HttpWire:
         except urllib.error.HTTPError as reply:
             with reply:
                 status, raw = reply.code, reply.read(MAX_BYTES + 1)
+        except Exception as exc:  # noqa: BLE001 - driver text can hold the URL or the token
+            raise WireError(f"control API unreachable ({type(exc).__name__})") from None
         if len(raw) > MAX_BYTES:
             raise ValueError("answer too large")
         try:
             return status, json.loads(raw)
         except ValueError:
             return status, None
+

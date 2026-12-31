@@ -13,7 +13,7 @@ URL = "https://api.example.test/v1/items?access_token=test-secret#frag"
 
 def make(*outcomes, events=None, policy=None):
     t, sleeps = ScriptedTransport(*outcomes), Sleeps()
-    c = ManagedHTTPClient("acct-1", transport=t, egress=EgressConfig("direct"), retry=policy,
+    c = ManagedHTTPClient("acct-1", allowed_origins=["https://api.example.test"], transport=t, egress=EgressConfig("direct"), retry=policy,
                           telemetry=(events.append if events is not None else None), sleep=sleeps)
     return c, t, sleeps
 
@@ -81,7 +81,7 @@ def test_telemetry_reports_latency_status_and_redacts_secrets():
         return orig(request, **kw)
 
     t.perform = slow
-    c = ManagedHTTPClient("acct-1", transport=t, egress=EgressConfig("direct"), telemetry=events.append, clock=clock)
+    c = ManagedHTTPClient("acct-1", allowed_origins=["https://api.example.test"], transport=t, egress=EgressConfig("direct"), telemetry=events.append, clock=clock)
     c.request("GET", URL, headers={"Authorization": "Bearer test-secret", "X-Api-Key": "test-key",
                                    "Accept": "application/json"})
     (ev,) = events
@@ -104,7 +104,7 @@ def test_telemetry_records_each_attempt_and_a_broken_hook_never_breaks_requests(
         raise RuntimeError("sink down")
 
     t = ScriptedTransport(200)
-    assert ManagedHTTPClient("acct-1", transport=t, egress=EgressConfig("direct"),
+    assert ManagedHTTPClient("acct-1", allowed_origins=["https://api.example.test"], transport=t, egress=EgressConfig("direct"),
                              telemetry=boom).request("GET", URL).status == 200
     assert redact_headers({"Proxy-Authorization": "x", "X-Session-Id": "y", "Content-Type": "z"}) == {
         "Proxy-Authorization": "[REDACTED]", "X-Session-Id": "[REDACTED]", "Content-Type": "z"}

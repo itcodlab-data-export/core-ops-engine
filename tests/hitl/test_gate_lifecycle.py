@@ -130,3 +130,38 @@ def test_reviewer_must_be_opaque(gate, open_ticket):
     with pytest.raises(ValueError):
         gate.begin_review(t.ticket_id, reviewer="person@example.org")
     assert gate.get(t.ticket_id).state is TicketState.OPEN
+
+
+# ---------------- D3: tenant isolation ----------------
+class _TenantStore:
+    """Adapter for the shared tenant contract: create = open, read = get, resolve = abort."""
+
+    def __init__(self, gate) -> None:
+        self.gate = gate
+
+    def create(self, tenant: str, key: str) -> str:
+        return self.gate.for_tenant(tenant).open(HitlTrigger.CONSENT_CONFLICT, subject_ref="s", action_key=key,
+                                                 release_locks=lambda: None).ticket_id
+
+    def read(self, tenant: str, record_id: str):
+        return self.gate.for_tenant(tenant).get(record_id)
+
+    def resolve(self, tenant: str, record_id: str):
+        return self.gate.for_tenant(tenant).abort(record_id, actor="rev-1", reason="r")
+
+
+def test_tickets_are_tenant_isolated(gate):
+    from tests.security_chaos import contracts
+    contracts.tenants_are_isolated(_TenantStore(gate))
+
+
+def test_another_tenants_ticket_reads_as_unknown_for_every_call(gate):
+    t = gate.for_tenant("tenant-b").open(HitlTrigger.CONSENT_CONFLICT, subject_ref="s", action_key="k",
+                                         release_locks=lambda: None)
+    a = gate.for_tenant("tenant-a")
+    for call in (lambda: a.get(t.ticket_id), lambda: a.begin_review(t.ticket_id, reviewer="rev-1"),
+                 lambda: a.approve(t.ticket_id, token="x" * 43, reviewer="rev-1"),
+                 lambda: a.abort(t.ticket_id, actor="rev-1", reason="r")):
+        with pytest.raises(UnknownTicketError):
+            call()
+    assert gate.get(t.ticket_id).state is TicketState.OPEN and _events(gate, t.ticket_id) == ["OPENED"]

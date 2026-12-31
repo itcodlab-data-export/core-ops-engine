@@ -193,3 +193,29 @@ def test_http_wire(server):
     assert http.request("GET", "/html", None) == (502, None)
     assert http.request("GET", "/go", None) == (302, None) and len(seen) == 4  # the redirect is not followed
     assert "secret" not in repr(http)
+
+
+# ---------------- PR #17 proxy-token leak ----------------
+def test_http_wire_ignores_proxy_variables(server, monkeypatch):
+    url, seen = server
+    monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.setenv("NO_PROXY", "")
+    assert HttpWire(url, "secret-token").request("POST", "/ok", {"b": 2}) == (200, {"a": 1})  # straight to the API
+
+
+@pytest.mark.parametrize("url", ["http://10.0.0.5:8000", "http://169.254.169.254", "ftp://api.example", "https://u:p@api.example",
+                                 "http://api.example"])
+def test_http_wire_refuses_unsafe_targets(url):
+    from core_os.ops_cli.wire import CliError
+    with pytest.raises(CliError):
+        HttpWire(url, "secret-token")
+
+
+def test_http_wire_errors_carry_no_url_or_token():
+    from core_os.ops_cli.http_wire import WireError
+    token = "-".join(("tok", "0123456789"))
+    with pytest.raises(WireError) as err:
+        HttpWire("http://127.0.0.1:1", token).request("GET", "/x", None)
+    assert token not in str(err.value) and "127.0.0.1" not in str(err.value)
+    assert err.value.__cause__ is None and err.value.__suppress_context__
