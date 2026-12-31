@@ -6,7 +6,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "deploy": "wrangler deploy"
+    "deploy": "node scripts/deploy-blocked.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.12.21",

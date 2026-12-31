@@ -5,11 +5,13 @@ catalog. A statement that would fail, or change data, on the second pass is a vi
 Idempotent forms: CREATE [UNIQUE] INDEX|TABLE|SEQUENCE|SCHEMA|EXTENSION IF NOT EXISTS,
 CREATE OR REPLACE FUNCTION|TRIGGER|VIEW|PROCEDURE, ALTER TABLE .. ADD COLUMN IF NOT EXISTS,
 INSERT .. ON CONFLICT DO NOTHING, COMMENT ON, DROP .. IF EXISTS of triggers / functions only
-(the pre-OR-REPLACE pattern). Forbidden: DROP TABLE|SCHEMA|COLUMN|DATABASE, TRUNCATE, DELETE,
+(the pre-OR-REPLACE pattern), GRANT (a repeat is a no-op), and DO blocks whose every CREATE is behind
+IF NOT EXISTS / an EXCEPTION guard and that hold nothing destructive. Forbidden: DROP TABLE|SCHEMA|COLUMN|DATABASE, TRUNCATE, DELETE,
 UPDATE without WHERE, and any statement this checker cannot classify (fail closed).
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,7 +28,21 @@ IDEMPOTENT = [
     ("upsert", re.compile(rf"^INSERT INTO {_IDENT} .* ON CONFLICT (?:\([^)]*\) )?DO NOTHING$", re.I)),
     ("comment", re.compile(rf"^COMMENT ON \w+ {_IDENT}", re.I)),
     ("drop_guarded", re.compile(rf"^DROP (TRIGGER|FUNCTION) IF EXISTS {_IDENT}", re.I)),
+    ("grant", re.compile(rf"^GRANT [\w ,()]+ (?:ON (?:SEQUENCE |SCHEMA )?[\w ,.]+ )?TO {_IDENT}$", re.I)),
 ]
+_DO_BLOCK = re.compile(r"^DO \$\$(?P<body>.*)\$\$$", re.I | re.S)
+_DO_DESTRUCTIVE = re.compile(r"\b(DROP\s+(TABLE|SCHEMA|DATABASE|VIEW|INDEX|SEQUENCE|ROLE|POLICY)|TRUNCATE|DELETE\s+FROM"
+                             r"|ALTER\s+TABLE\s+\S+\s+DROP|DISABLE\s+ROW\s+LEVEL)\b", re.I)
+
+
+def _guarded_do_block(stmt: str) -> bool:
+    """Every CREATE inside is preceded by an IF NOT EXISTS check; nothing inside removes data or objects."""
+    m = _DO_BLOCK.match(stmt.strip())
+    if not m or _DO_DESTRUCTIVE.search(m["body"]):
+        return False
+    creates = len(re.findall(r"\bCREATE\s+(ROLE|POLICY|TABLE|INDEX|SCHEMA)\b", m["body"], re.I))
+    guards = len(re.findall(r"\bIF NOT EXISTS\b", m["body"], re.I))
+    return creates <= guards
 DESTRUCTIVE = re.compile(r"^(DROP (TABLE|SCHEMA|DATABASE|VIEW|INDEX|SEQUENCE)\b|TRUNCATE\b|DELETE\b"
                          r"|ALTER TABLE .* DROP\b)", re.I)
 NON_IDEMPOTENT = re.compile(r"^(CREATE (?:UNIQUE )?(TABLE|INDEX|SEQUENCE|SCHEMA|EXTENSION|FUNCTION|TRIGGER|VIEW)\b"
@@ -53,6 +69,8 @@ def classify(stmt: str) -> tuple[str, str]:
         m = pat.match(stmt)
         if m:
             return kind, m.group(m.lastindex).strip('"').lower()
+    if _guarded_do_block(stmt):
+        return "guarded_block", "do:" + hashlib.sha256(stmt.encode()).hexdigest()[:16]
     if NON_IDEMPOTENT.match(stmt):
         return "VIOLATION", "NOT_DOUBLE_APPLY_SAFE"
     return "VIOLATION", "UNCLASSIFIED"

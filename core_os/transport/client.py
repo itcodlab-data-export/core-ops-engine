@@ -3,6 +3,7 @@
 - Own header set and own cookie jar per account; nothing is shared across accounts.
 - Strict 15 s default timeout (ceiling 15 s).
 - Egress validated at construction: EgressConfigError, no unconfigured direct fallback.
+- Targets: https to a public host on the account allowlist only (target_guard.py); otherwise nothing is sent.
 - Bounded exponential backoff on 502 / 503 / 504 / timeout / network error only.
 - 401 / 403 -> AuthError and 429 -> RateLimitError at once: zero retries.
 - Telemetry per attempt with redacted headers.
@@ -10,12 +11,13 @@
 from __future__ import annotations
 
 import time
-from typing import Callable, Mapping
+from typing import Callable, Iterable, Mapping
 
 from .egress import EgressConfig, validate_egress
 from .errors import AuthError, RateLimitError, TransportNetworkError, TransportTimeout, UpstreamUnavailableError
 from .models import DEFAULT_TIMEOUT_S, HTTPRequest, HTTPResponse, Transport, check_timeout
 from .retry import RetryPolicy
+from .target_guard import check_target, normalise_allowlist
 from .telemetry import TelemetryEvent, TelemetryHook, account_ref, emit, redact_headers, safe_target
 
 
@@ -23,7 +25,8 @@ class ManagedHTTPClient:
     def __init__(self, account_id: str, *, transport: Transport, egress: EgressConfig | None,
                  retry: RetryPolicy | None = None, timeout_s: float = DEFAULT_TIMEOUT_S,
                  base_headers: Mapping[str, str] | None = None, telemetry: TelemetryHook | None = None,
-                 clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> None:
+                 clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
+                 allowed_origins: Iterable[str] | None = None) -> None:
         if not account_id:
             raise ValueError("account_id required")
         self.account_id = account_id
@@ -37,6 +40,7 @@ class ManagedHTTPClient:
         self._clock = clock
         self._sleep = sleep
         self._ref = account_ref(account_id)
+        self._allowlist = normalise_allowlist(allowed_origins)  # empty = every request refused
 
     @property
     def cookies(self) -> dict[str, str]:
@@ -48,6 +52,7 @@ class ManagedHTTPClient:
 
     def request(self, method: str, url: str, *, headers: Mapping[str, str] | None = None,
                 body: bytes | None = None) -> HTTPResponse:
+        check_target(url, self._allowlist)  # before any header is built: a refused URL never sees a token
         merged = {**self._headers, **(headers or {})}
         if self._cookies:
             merged["Cookie"] = "; ".join(f"{k}={v}" for k, v in sorted(self._cookies.items()))

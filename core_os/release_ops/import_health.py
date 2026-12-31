@@ -58,6 +58,16 @@ def _resolve_from(node: ast.ImportFrom, path: Path, root: Path) -> str | None:
     return ".".join(base + ([node.module] if node.module else []))
 
 
+def _optional_lines(tree: ast.AST) -> set[int]:
+    """Lines of imports inside `try` whose own `except` names the missing module: absent by design."""
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Try) and any(isinstance(h.type, ast.Name) and h.type.id in
+                                             ("ModuleNotFoundError", "ImportError") for h in node.handlers):
+            lines |= {n.lineno for n in node.body if isinstance(n, (ast.Import, ast.ImportFrom))}
+    return lines
+
+
 def check_imports(root: Path, package: str = "core_os") -> Iterator[tuple[str, str, int]]:
     """Yield (rule, relative_path, line) for every broken module or import under `package`."""
     pkg_dir = root / package
@@ -70,6 +80,7 @@ def check_imports(root: Path, package: str = "core_os") -> Iterator[tuple[str, s
         except (SyntaxError, UnicodeDecodeError):
             yield "import:syntax_error", rel, 0
             continue
+        optional = _optional_lines(tree)
         for node in ast.walk(tree):
             targets: list[tuple[str, list[str]]] = []
             if isinstance(node, ast.Import):
@@ -82,6 +93,8 @@ def check_imports(root: Path, package: str = "core_os") -> Iterator[tuple[str, s
                     continue  # third-party / stdlib: not this check's job
                 target = None if mod.startswith("<") else _module_file(root, mod)
                 if target is None:
+                    if node.lineno in optional and not mod.startswith("<"):
+                        continue
                     yield "import:missing_module", rel, node.lineno
                     continue
                 defined = _defined_names(target) if target.is_file() else set()

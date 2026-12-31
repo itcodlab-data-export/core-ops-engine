@@ -15,9 +15,9 @@ policy*.json
 
 # private brain / agent artifacts: never in the public repo
 CLAUDE.local.md
-rulebooks/
-lessons/
-memory/
+/rulebooks/
+/lessons/
+/memory/
 *.bundle
 
 # python
@@ -45,9 +45,9 @@ coverage/
 *.sqlite3
 *.db
 *.dump
-dumps/
+/dumps/
 /backups/
-exports/
+/exports/
 
 # os / editors
 .DS_Store

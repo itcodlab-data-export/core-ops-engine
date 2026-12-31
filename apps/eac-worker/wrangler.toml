@@ -1,5 +1,6 @@
 # EAC: Execution Authorization Coordinator on Cloudflare Workers Free (SQLite Durable Objects).
-# Secrets (set with `wrangler secret put`, never committed): EAC_SYNC_TOKEN, EAC_REVALIDATE_TOKEN.
+# Secrets (set with `wrangler secret put`, never committed): EAC_SYNC_TOKEN, EAC_REVALIDATE_TOKEN, EAC_ATTEST_KEY.
+# Without EAC_ATTEST_KEY (32+ chars) the Worker answers 503: it never sends an unsigned answer.
 # No KV binding in PR #1. If KV is ever added it is a read-only UI/config cache with zero auth authority.
 name = "core-ops-eac"
 main = "src/index.ts"

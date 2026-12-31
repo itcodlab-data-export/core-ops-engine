@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
   NOT_RECONCILABLE: "This job is not ready to be settled.",
   IDEMPOTENCY_KEY_MISMATCH: "This job changed since you loaded the page. Refresh first.",
   EXPIRED: "This ticket has expired.",
+  BODY_TOO_LARGE: "The text is too long to send.",
   VALIDATION_ERROR: "The Control API did not accept the input.",
 };
 

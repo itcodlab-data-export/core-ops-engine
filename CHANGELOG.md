@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.4.0 - 2026-12-31 - Master Shift wave 2: PR #19-#34 + security closure (in review, PR #2)
+- Clean snapshots of wave PRs #19-#34 (D5-MEGA, C2-MEGA, D1-ULTRA, C4-ULTRA, C5-MEGA, C1-ULTRA, D3-ULTRA, D1-5WAVE,
+  D5-ULTRA, D4-ULTRA, D3-WAVE-2, C3-ULTRA, MASTER-SHIFT-P0, C4-SHIFT, C1-SHIFT-V2, C3-WAVE-2). Overlaps: #31 wins.
+- EAC attest v2 on both sides; Worker answers 503 without a key; live Worker <-> Python round-trip in CI.
+- Closed: traceback redaction, SH-12 field names, inbound type and contact-ref checks, 64 KB payload cap,
+  unique idempotency job_id, D2 SSRF allowlist, D3 tenant check, CLI / backup proxy leak, https-only backups,
+  answer cap, dashboard query allowlist (C5 finding 4), scoped Postgres lockout, live telemetry staleness.
+- Migrations 003-005 in migrations/; D3 checker classifies GRANT and guarded DO blocks (fail closed otherwise).
+- Hygiene v2 is the second leak gate; legacy tests/hygiene removed. Idle-zero-poll proof made deterministic.
+- `npm run deploy` of the KV worker is blocked; deploy only through the guarded config + preflight.
+
 ## 0.3.0 - 2026-12-31 - Master Shift: wave 2 integration (in review)
 - Content of wave PRs #4-#18 (D1-D5, C1-C5, MEGA follow-ups) brought in as one squashed change.
 - Legacy compliance / inbound / scheduler modules moved into their packages; loader shims removed.

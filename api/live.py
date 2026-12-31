@@ -14,6 +14,7 @@ from typing import Mapping
 from fastapi import FastAPI
 
 from core_os.control_bridge import ControlBridge
+from core_os.control_bridge.ports import ExternalPorts
 from core_os.control_bridge.auth import AuthConfig as BridgeAuthConfig
 from core_os.control_bridge.c2_ports import build_services
 from core_os.control_bridge.extended_router import create_extended_router
@@ -28,3 +29,9 @@ def create_live_app(bridge: ControlBridge, env: Mapping[str, str] | None = None)
     app = create_app(build_services(bridge, ports, schemas, errors), AuthConfig.from_env(env))
     app.include_router(create_extended_router(bridge, BridgeAuthConfig.from_env(env)))
     return app
+
+
+def signal_ports(database, **other) -> ExternalPorts:
+    """ExternalPorts whose Neon CU, watchdog and backup ports read telemetry_signals (fail closed when stale)."""
+    from core_os.telemetry.live_signals import external_ports
+    return ExternalPorts(**{**external_ports(database), **other})

@@ -56,11 +56,19 @@ def test_real_postgres_sessions_close_after_claim_all_then_close(db):
         jobs = mbc.claim_batch(db, "w1", 5, used_cu_hours=0)
         assert [j.job_id for j in jobs] == ["job-1"]
         assert mbc.claim_batch(db, "w1", 5, used_cu_hours=0) == []    # empty claim: caller exits, no poll loop
-        live = idle.live_connection_count(admin, _dbname(db))
+        live = idle.settled_connection_count(admin, _dbname(db))
     report = idle.verify_idle_window([], 0, idle.AUTO_SUSPEND_S, live)
     assert live == 0 and report.ok and report.suspend_eligible
 
 
 def test_live_count_reads_tuple_rows(db):
     with psycopg.connect(ADMIN_DSN, autocommit=True) as admin:
-        assert idle.live_connection_count(admin, _dbname(db)) == 0
+        assert idle.settled_connection_count(admin, _dbname(db)) == 0
+
+
+def test_settled_count_still_reports_a_session_that_stays_open(db):
+    """Waiting never hides a real leak: an open session is still counted after the deadline."""
+    ticks = iter(range(100))
+    with psycopg.connect(ADMIN_DSN, autocommit=True, row_factory=dict_row) as admin, db.session():
+        assert idle.settled_connection_count(admin, _dbname(db), timeout_s=3, clock=lambda: next(ticks),
+                                             sleep=lambda s: None) == 1

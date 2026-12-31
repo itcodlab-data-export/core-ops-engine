@@ -1,0 +1,336 @@
+{
+ "channelValidation": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "channels": {
+       "list": {
+        "object": {
+         "channel": "string",
+         "problems": {
+          "list": {
+           "object": {
+            "code": "string",
+            "file": "string",
+            "key": {
+             "optional": "string"
+            }
+           }
+          }
+         },
+         "status": {
+          "enum": [
+           "INVALID",
+           "UNVERIFIED",
+           "VALID"
+          ]
+         }
+        }
+       }
+      },
+      "required_files": {
+       "list": "string"
+      },
+      "validator_connected": "boolean"
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ },
+ "gateMatrix": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "deliverability": {
+       "object": {
+        "checks": {
+         "list": {
+          "object": {
+           "check_id": "string",
+           "checked_at": {
+            "optional": "string"
+           },
+           "name": {
+            "optional": "string"
+           },
+           "result": {
+            "enum": [
+             "FAIL",
+             "PASS",
+             "UNKNOWN"
+            ]
+           }
+          }
+         }
+        },
+        "code": {
+         "optional": "string"
+        },
+        "connected": "boolean"
+       }
+      },
+      "evaluations": "number",
+      "gates": {
+       "list": {
+        "object": {
+         "gate": "number",
+         "layers": {
+          "list": {
+           "object": {
+            "blocked": "number",
+            "last_evaluated_at": {
+             "optional": "string"
+            },
+            "last_reason": {
+             "optional": "string"
+            },
+            "last_result": {
+             "optional": {
+              "enum": [
+               "BLOCK",
+               "PASS"
+              ]
+             }
+            },
+            "layer_id": "string",
+            "name": "string",
+            "passed": "number",
+            "status": {
+             "enum": [
+              "DECLINED",
+              "PROTECTIVE"
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "registry_errors": "number",
+      "window_hours": "number"
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ },
+ "rateLimits": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "accounts": {
+       "list": {
+        "object": {
+         "account_ref": "string",
+         "channel": "string",
+         "windows": {
+          "list": {
+           "object": {
+            "at_limit": "boolean",
+            "ceiling": "number",
+            "percent": "number",
+            "used": "number",
+            "window": {
+             "enum": [
+              "daily",
+              "hourly",
+              "pending",
+              "weekly"
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "next_cursor": {
+       "optional": "string"
+      }
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ },
+ "reviewLink": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "expires_at": "string",
+      "ticket_id": "string",
+      "url": "string"
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ },
+ "strikes": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "accounts": {
+       "list": {
+        "object": {
+         "account_ref": "string",
+         "channel": "string",
+         "clears_at": {
+          "optional": "string"
+         },
+         "cooldown_until": {
+          "optional": "string"
+         },
+         "remaining_s": {
+          "optional": "number"
+         },
+         "state": {
+          "enum": [
+           "CLEAR",
+           "RETIRED_MANUAL_REVIEW",
+           "STRIKE_1",
+           "STRIKE_2"
+          ]
+         },
+         "strikes": "number"
+        }
+       }
+      },
+      "ladder": {
+       "list": {
+        "object": {
+         "cooldown_hours": {
+          "optional": "number"
+         },
+         "strike": "number"
+        }
+       }
+      },
+      "next_cursor": {
+       "optional": "string"
+      }
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ },
+ "suppression": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "entries": {
+       "list": {
+        "object": {
+         "contact_ref": "string",
+         "created_at": "string",
+         "reason": "string",
+         "source": "string",
+         "suppression_version": "number"
+        }
+       }
+      },
+      "next_cursor": {
+       "optional": "string"
+      },
+      "scope": {
+       "enum": [
+        "global",
+        "tenant"
+       ]
+      },
+      "suppression_version": {
+       "optional": "number"
+      },
+      "total": {
+       "optional": "number"
+      }
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ },
+ "watchdog": {
+  "object": {
+   "code": {
+    "optional": "string"
+   },
+   "connected": "boolean",
+   "data": {
+    "optional": {
+     "object": {
+      "degraded": "boolean",
+      "heartbeat_age_s": {
+       "optional": "number"
+      },
+      "heartbeat_at": {
+       "optional": "string"
+      },
+      "heartbeat_stale": "boolean",
+      "probes": {
+       "list": {
+        "object": {
+         "latency_ms": {
+          "optional": "number"
+         },
+         "name": "string",
+         "result": {
+          "enum": [
+           "DOWN",
+           "UNKNOWN",
+           "UP"
+          ]
+         }
+        }
+       }
+      },
+      "reason": {
+       "optional": "string"
+      },
+      "state": {
+       "enum": [
+        "GATEWAY_DEGRADED",
+        "HEALTHY",
+        "UNKNOWN"
+       ]
+      }
+     }
+    }
+   },
+   "generated_at": "string"
+  }
+ }
+}

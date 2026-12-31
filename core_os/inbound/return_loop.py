@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
@@ -33,6 +34,9 @@ ALLOWED_SOURCES: dict[str, set[str]] = {
 }
 MAX_FUTURE = timedelta(minutes=5)
 MAX_AGE = timedelta(days=7)
+# Contact references are opaque ids or HMACs only (same rule as hitl.models.check_ref): never an address,
+# a phone number, NUL or free text.
+_CONTACT_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_.\-]{0,127}$")
 
 
 def canonical(event: Mapping[str, Any]) -> bytes:
@@ -52,6 +56,7 @@ class InboundResult:
 
 def suppress(conn: psycopg.Connection, contact_hmac: str, reason: str, source: str) -> int | None:
     """Add to global suppression and bump the monotonic version (same transaction)."""
+    check_contact_ref(contact_hmac)
     cur = conn.execute(
         "INSERT INTO global_suppression (contact_hmac, reason, source, suppression_version) "
         "VALUES (%s,%s,%s,0) ON CONFLICT (contact_hmac) DO NOTHING", (contact_hmac, reason, source))
@@ -82,7 +87,11 @@ class InboundProcessor:
         return "InboundProcessor(signing_key=[REDACTED])"
 
     def validate(self, event: Mapping[str, Any]) -> datetime:
+        if not isinstance(event, Mapping):
+            raise InboundRejected("event must be an object")
         etype, source = event.get("type"), event.get("source")
+        if not isinstance(etype, str) or not isinstance(source, str):  # types first: a list is never compared
+            raise InboundRejected("type and source must be text")
         if etype not in ALLOWED_SOURCES:
             raise InboundRejected(f"unknown type {etype!r}")
         if source not in ALLOWED_SOURCES[etype]:
@@ -92,7 +101,7 @@ class InboundProcessor:
         if not isinstance(event.get("payload"), dict):
             raise InboundRejected("payload must be an object")
         sig = event.get("signature")
-        if not isinstance(sig, str) or not hmac.compare_digest(sig, sign(event, self._key)):
+        if not isinstance(sig, str) or not sig.isascii() or not hmac.compare_digest(sig, sign(event, self._key)):
             raise InboundRejected("bad signature")
         try:
             ts = datetime.fromisoformat(str(event.get("event_ts")))
@@ -128,6 +137,8 @@ class InboundProcessor:
             return "suppressed" if v else "already_suppressed"
         if etype == "bounce":
             hard = p.get("kind") == "hard"
+            if p.get("contact_hmac") is not None:
+                check_contact_ref(p["contact_hmac"])
             shield.record_feedback(conn, "REJECTED" if hard else "SOFT_WARNING", contact_hmac=p.get("contact_hmac"))
             if not hard:
                 return "soft_bounce_recorded"
@@ -175,4 +186,13 @@ def _need(p: Mapping[str, Any], key: str) -> str:
     v = p.get(key)
     if not isinstance(v, str) or not v:
         raise InboundRejected(f"payload missing {key}")
+    if key == "contact_hmac":
+        check_contact_ref(v)
     return v
+
+
+def check_contact_ref(value: Any) -> str:
+    """Raise InboundRejected unless value is an opaque contact reference."""
+    if not isinstance(value, str) or not _CONTACT_REF.match(value):
+        raise InboundRejected("contact reference must be an opaque id")
+    return value

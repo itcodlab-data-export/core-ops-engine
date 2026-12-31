@@ -1,0 +1,200 @@
+{
+ "version": 1,
+ "base": "trial merge of PR #4 to #33; for files in both, the PR #31 version",
+ "fixes": [
+  {
+   "id": "FIX-1",
+   "owner_pr": 15,
+   "other_prs": [
+    16,
+    17
+   ],
+   "failing_test": "tests/inbound_scheduler_broker/test_shift_readiness.py::test_this_repository_imports_are_healthy",
+   "cause_at": "core_os/release_ops/import_health.py:84",
+   "root_cause": "check_imports() reports every missing core_os module. PR #16 (core_os/dr_storage/wire.py:68, load_http) and PR #17 (core_os/ops_cli/wire.py:70, default_wire) import a network client that is left out on purpose, inside try/except, and fail closed without it. The checker does not look at the try.",
+   "fix": "Accept a missing module only when the import sits directly in a try whose except names ModuleNotFoundError or ImportError. No network client is activated.",
+   "paths": [
+    "core_os/release_ops/import_health.py"
+   ],
+   "resolved_when": [
+    [
+     {
+      "path": "core_os/release_ops/import_health.py",
+      "contains": "optional = _optional_lines(tree)"
+     }
+    ],
+    [
+     {
+      "path": "core_os/dr_storage/stdlib_http.py",
+      "exists": true
+     },
+     {
+      "path": "core_os/ops_cli/http_wire.py",
+      "exists": true
+     }
+    ]
+   ],
+   "diff": [
+    "--- a/core_os/release_ops/import_health.py",
+    "+++ b/core_os/release_ops/import_health.py",
+    "@@ -58,6 +58,16 @@ def _resolve_from(node: ast.ImportFrom, path: Path, root: Path) -> str | None:",
+    "     return \".\".join(base + ([node.module] if node.module else []))",
+    " ",
+    " ",
+    "+def _optional_lines(tree: ast.AST) -> set[int]:",
+    "+    \"\"\"Lines of imports inside `try` whose own `except` names the missing module: absent by design.\"\"\"",
+    "+    lines: set[int] = set()",
+    "+    for node in ast.walk(tree):",
+    "+        if isinstance(node, ast.Try) and any(isinstance(h.type, ast.Name) and h.type.id in",
+    "+                                             (\"ModuleNotFoundError\", \"ImportError\") for h in node.handlers):",
+    "+            lines |= {n.lineno for n in node.body if isinstance(n, (ast.Import, ast.ImportFrom))}",
+    "+    return lines",
+    "+",
+    "+",
+    " def check_imports(root: Path, package: str = \"core_os\") -> Iterator[tuple[str, str, int]]:",
+    "     \"\"\"Yield (rule, relative_path, line) for every broken module or import under `package`.\"\"\"",
+    "     pkg_dir = root / package",
+    "@@ -70,6 +80,7 @@ def check_imports(root: Path, package: str = \"core_os\") -> Iterator[tuple[str, s",
+    "         except (SyntaxError, UnicodeDecodeError):",
+    "             yield \"import:syntax_error\", rel, 0",
+    "             continue",
+    "+        optional = _optional_lines(tree)",
+    "         for node in ast.walk(tree):",
+    "             targets: list[tuple[str, list[str]]] = []",
+    "             if isinstance(node, ast.Import):",
+    "@@ -82,6 +93,8 @@ def check_imports(root: Path, package: str = \"core_os\") -> Iterator[tuple[str, s",
+    "                     continue  # third-party / stdlib: not this check's job",
+    "                 target = None if mod.startswith(\"<\") else _module_file(root, mod)",
+    "                 if target is None:",
+    "+                    if node.lineno in optional and not mod.startswith(\"<\"):",
+    "+                        continue",
+    "                     yield \"import:missing_module\", rel, node.lineno",
+    "                     continue",
+    "                 defined = _defined_names(target) if target.is_file() else set()"
+   ]
+  },
+  {
+   "id": "FIX-2",
+   "owner_pr": 23,
+   "other_prs": [
+    17,
+    31
+   ],
+   "failing_test": "tests/security_chaos/test_ssrf_and_network_isolation.py::test_only_the_eac_client_can_reach_the_network",
+   "cause_at": "tests/security_chaos/test_ssrf_and_network_isolation.py:39",
+   "root_cause": "The test pins the only module with a network-capable import to eac.py, as main was before the shift. PR #17 adds core_os/ops_cli/asgi_probe.py, whose line 4 imports asyncio. It calls the app in memory (status_of, line 33) and opens no connection.",
+   "fix": "Add asgi_probe.py to the pinned set. The second half of the assertion stays: only eac.py may build a request. The diff is against the PR #31 version of the file; in PR #23 the same assertion is on line 38.",
+   "paths": [
+    "tests/security_chaos/test_ssrf_and_network_isolation.py"
+   ],
+   "resolved_when": [
+    [
+     {
+      "path": "tests/security_chaos/test_ssrf_and_network_isolation.py",
+      "contains": "assert users == {\"asgi_probe.py\", \"eac.py\""
+     }
+    ]
+   ],
+   "diff": [
+    "--- a/tests/security_chaos/test_ssrf_and_network_isolation.py",
+    "+++ b/tests/security_chaos/test_ssrf_and_network_isolation.py",
+    "@@ -36,7 +36,7 @@ def test_only_the_eac_client_can_reach_the_network():",
+    "             users |= {path.name for m in names if m.split(\".\")[0] in NETWORK}",
+    "             if isinstance(n, ast.Attribute) and n.attr in (\"urlopen\", \"Request\", \"build_opener\"):",
+    "                 opens.add((path.name, n.attr))",
+    "-    assert users == {\"eac.py\"} and opens == {(\"eac.py\", \"Request\"), (\"eac.py\", \"build_opener\")}",
+    "+    assert users == {\"asgi_probe.py\", \"eac.py\"} and opens == {(\"eac.py\", \"Request\"), (\"eac.py\", \"build_opener\")}",
+    " ",
+    " ",
+    " @pytest.mark.parametrize(\"answer\", [None, [], \"ALLOW\", {\"verdict\": \"allow\"}, {\"verdict\": [\"ALLOW\"]}, {\"verdict\": True}, {\"ok\": True}])"
+   ]
+  },
+  {
+   "id": "FIX-3",
+   "owner_pr": 23,
+   "other_prs": [
+    8,
+    10,
+    20,
+    25
+   ],
+   "failing_test": "tests/security_chaos/test_auth_and_injection_guards.py::test_every_sql_statement_is_a_constant",
+   "cause_at": "tests/security_chaos/test_auth_and_injection_guards.py:164",
+   "root_cause": "IndexError: the test reads n.args[0] of every call named execute(). PR #8 has Drive requests that end in execute() without arguments (core_os/backups/sinks.py:83, :93, :100). Behind the crash the pinned list is also out of date: PR #10, PR #20 and PR #25 add reviewed statements that are built from repo files or constants.",
+   "fix": "Skip calls without a positional argument, and list the three modules. All five statements were read: they run migration files or one of two constant clauses, and every value is bound.",
+   "paths": [
+    "tests/security_chaos/test_auth_and_injection_guards.py"
+   ],
+   "resolved_when": [
+    [
+     {
+      "path": "tests/security_chaos/test_auth_and_injection_guards.py",
+      "contains": "(\"execute\", \"executemany\") and n.args:"
+     },
+     {
+      "path": "tests/security_chaos/test_auth_and_injection_guards.py",
+      "contains": "\"connection_pool.py\", \"mbc.py\"]"
+     }
+    ]
+   ],
+   "diff": [
+    "--- a/tests/security_chaos/test_auth_and_injection_guards.py",
+    "+++ b/tests/security_chaos/test_auth_and_injection_guards.py",
+    "@@ -160,12 +160,13 @@ def test_every_sql_statement_is_a_constant():",
+    "     dynamic = []",
+    "     for path in sorted(Path(mbc.__file__).parent.rglob(\"*.py\")):",
+    "         for n in ast.walk(ast.parse(path.read_text(encoding=\"utf-8\"))):",
+    "-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in (\"execute\", \"executemany\"):",
+    "+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in (\"execute\", \"executemany\") and n.args:",
+    "                 bad = [x for x in ast.walk(n.args[0]) if isinstance(x, (ast.JoinedStr, ast.Call, ast.Mod))]",
+    "                 if bad:",
+    "                     dynamic.append(path.name)",
+    "-    # db.py runs the migration files; mbc.py adds one of two constant lease clauses.",
+    "-    assert dynamic == [\"db.py\", \"mbc.py\"]",
+    "+    # db.py, migration_guard.py and connection_pool.py run the migration files; mbc.py and dev_memory.py add one of",
+    "+    # two constant clauses. Every value is bound.",
+    "+    assert dynamic == [\"migration_guard.py\"] * 2 + [\"dev_memory.py\"] * 2 + [\"db.py\", \"connection_pool.py\", \"mbc.py\"]",
+    " ",
+    " ",
+    " # ---------------- known gaps ----------------"
+   ]
+  },
+  {
+   "id": "FIX-4",
+   "owner_pr": 6,
+   "other_prs": [],
+   "failing_test": "tests/runtime_sandbox/test_reaper.py::test_real_child_process_is_killed_and_reaped",
+   "cause_at": "core_os/runtime/reaper/process.py:65",
+   "root_cause": "A race in OsProcessHandle.reap(), not in the test. waitpid(WNOHANG) returns 0 while the killed child is still exiting. If the child becomes a zombie before the next call, alive() is False and reap() returns True although nothing was collected. The reaper then forgets the task and the zombie stays, so os.kill(pid, 0) still succeeds.",
+   "fix": "Return True only when waitpid returned this pid. The next tick collects a child that was not ready. The ChildProcessError branch stays as it is.",
+   "paths": [
+    "core_os/runtime/reaper/process.py"
+   ],
+   "resolved_when": [
+    [
+     {
+      "path": "core_os/runtime/reaper/process.py",
+      "contains": "return pid == self.pid"
+     },
+     {
+      "path": "core_os/runtime/reaper/process.py",
+      "lacks": "return pid == self.pid or not self.alive()"
+     }
+    ]
+   ],
+   "diff": [
+    "--- a/core_os/runtime/reaper/process.py",
+    "+++ b/core_os/runtime/reaper/process.py",
+    "@@ -62,7 +62,7 @@ class OsProcessHandle:",
+    "             pid, _ = os.waitpid(self.pid, os.WNOHANG)",
+    "         except ChildProcessError:  # not our child (init reaps it) or already reaped",
+    "             return not self.alive()",
+    "-        return pid == self.pid or not self.alive()",
+    "+        return pid == self.pid  # 0 = still ours to collect: a fresh zombie is not reaped yet",
+    " ",
+    "     def children(self) -> list[\"OsProcessHandle\"]:",
+    "         found: list[OsProcessHandle] = []"
+   ]
+  }
+ ]
+}

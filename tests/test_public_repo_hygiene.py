@@ -8,7 +8,9 @@ three tokens, and substrings of long tokens are hashed and compared with the blo
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -78,14 +80,20 @@ PROTOCOL_HOSTS = {
     "tests/dr_heartbeat_devm/support.py": {"s3.amazonaws.com"},           # S3 XML namespace in the fake
 }
 FILE_HOSTS = {**{lock: LOCKFILE_HOSTS for lock in LOCKFILES}, **PROTOCOL_HOSTS}
-ALLOWED_HOST_SUFFIXES = (".example", ".invalid", ".test", ".localhost", ".example.com", ".example.org")
+ALLOWED_HOST_SUFFIXES = (".example", ".invalid", ".test", ".localhost", ".example.com", ".example.org", ".example.net")
+# SSRF test payloads must name private, reserved and local targets. Only non-routable hosts are tolerated,
+# and only in these files; a public or real host there still fails.
+PAYLOAD_FILES = ("tests/security_chaos/payloads.py", "tests/security_chaos/test_eac_transport_lock.py",
+                 "tests/ultra_c4_ops/test_contracts_parity.py", "tests/control_bridge/test_ops_cli.py",
+                 "tests/transport_watchdog/test_transport_isolation.py")
+LOCAL_SUFFIXES = (".internal", ".local", ".localdomain")
 
 FORBIDDEN_DIRS = {"rulebooks", "lessons", "memory", "secrets", "dumps", "backups", "exports", ".wrangler"}
 FORBIDDEN_NAMES = {"claude.local.md", ".env", ".dev.vars", "id_rsa", "id_ed25519"}
 FORBIDDEN_SUFFIXES = (".csv", ".tsv", ".xlsx", ".xls", ".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx",
                       ".bundle", ".dump")
-REQUIRED_IGNORES = (".env", ".env.*", "*.pem", "*.key", "*.csv", "*.sqlite", "CLAUDE.local.md", "rulebooks/",
-                    "lessons/", "memory/", "node_modules/", ".dev.vars")
+REQUIRED_IGNORES = (".env", ".env.*", "*.pem", "*.key", "*.csv", "*.sqlite", "CLAUDE.local.md", "/rulebooks/",
+                    "/lessons/", "/memory/", "node_modules/", ".dev.vars")
 MAX_BYTES = 2_000_000
 
 
@@ -121,6 +129,17 @@ def _host_ok(host: str, extra: frozenset[str] | set[str] = frozenset()) -> bool:
     return host in ALLOWED_HOSTS or host in extra or host.endswith(ALLOWED_HOST_SUFFIXES)
 
 
+def non_routable(host: str) -> bool:
+    """Private, reserved, loopback, link-local, shared or local-only: never a real deployment host."""
+    if host and "." not in host or host.endswith(LOCAL_SUFFIXES):
+        return True
+    try:
+        addr = ipaddress.ip_address(socket.inet_aton(host))  # also the short, octal and hex IPv4 forms
+    except (OSError, ValueError):
+        return False
+    return not addr.is_global or addr.is_multicast
+
+
 def scan_text(rel: str, text: str) -> list[str]:
     problems = [f"{rel}: {label}" for label, pat in SECRET_PATTERNS.items() if pat.search(text)]
     if blocked_terms(text):
@@ -128,7 +147,7 @@ def scan_text(rel: str, text: str) -> list[str]:
     extra = FILE_HOSTS.get(rel, set())
     for _scheme, raw in URL.findall(text):
         host = _host(raw)
-        if host and not _host_ok(host, extra):
+        if host and not _host_ok(host, extra) and not (rel in PAYLOAD_FILES and non_routable(host)):
             problems.append(f"{rel}: url host not on the public allow-list")
             break
     for domain in EMAIL.findall(text):
@@ -254,3 +273,12 @@ def test_gate_detects_private_paths(rel):
                                     "dev@example.com", "host=127.0.0.1 port=5432", "risk-free task-runner"])
 def test_gate_allows_synthetic_safe_text(sample):
     assert not scan_text("ok.txt", sample)
+
+
+def test_payload_exceptions_are_tracked_and_narrow():
+    files = set(tracked())
+    assert all(rel in files for rel in PAYLOAD_FILES), "stale payload exception"
+    for host in ("10.0.0.1", "127.1", "0x7f000001", "169.254.169.254", "100.64.0.1", "intranet", "eac.internal"):
+        assert non_routable(host), host
+    for host in ("8.8.8.8", "93.184.216.34", "api.github.com", "real-company.in"):
+        assert not non_routable(host), host

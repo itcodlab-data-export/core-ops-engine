@@ -76,7 +76,7 @@ test("kill switch: still usable when the overview cannot be read, and no value i
   expect(bodies(api.callsTo("killSwitch"))).toEqual([{ engaged: true, reason: "e2e stop" }]);
 });
 
-// C4 has no gate filter control. Each gate unfolds its own layers instead, so that is what is checked.
+// Each gate unfolds its own layers; the All / Enforced / Declined filter is checked in the next test.
 test("gates: every gate unfolds its own layers, marked enforced or declined", async ({ page, api }) => {
   await page.goto("/gates");
   const { gates } = api.gatesBody();
@@ -93,6 +93,26 @@ test("gates: every gate unfolds its own layers, marked enforced or declined", as
       await expect(rows.filter({ hasText: l.layer_id })).toContainText(l.status === "PROTECTIVE" ? "Enforced" : "Declined");
     }
   }
+});
+
+test("gates: the All / Enforced / Declined filter shows the right layers and survives a reload", async ({ page, api }) => {
+  await page.goto("/gates");
+  const layers = api.gatesBody().gates.flatMap((g) => g.layers);
+  const enforced = layers.filter((l) => l.status === "PROTECTIVE").length;
+  const count = page.getByTestId("gate-filter-count");
+  await expect(page.getByTestId("gate-filter")).toBeVisible();
+  await expect(count).toHaveText(`${layers.length} of ${layers.length} layers`);
+  for (const [f, n] of [["enforced", enforced], ["declined", layers.length - enforced], ["all", layers.length]] as const) {
+    await page.getByTestId(`gate-filter-${f}`).click();
+    await expect(page.getByTestId(`gate-filter-${f}`)).toHaveAttribute("aria-pressed", "true");
+    await expect(count).toHaveText(`${n} of ${layers.length} layers`);
+    expect(await horizontalOverflow(page), `filter ${f} fits the screen`).toEqual([]);
+  }
+  await page.getByTestId("gate-filter-declined").click();
+  await expect(page).toHaveURL(/\?layers=declined$/);
+  await page.reload();
+  await expect(page.getByTestId("gate-filter-declined")).toHaveAttribute("aria-pressed", "true");
+  await expect(count).toHaveText(`${layers.length - enforced} of ${layers.length} layers`);
 });
 
 test("gates: pause a running channel, then resume it", async ({ page, api }) => {

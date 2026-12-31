@@ -44,6 +44,8 @@ Work in slice order. Never start a slice before the previous one is merged and g
 - core_os wave 2: transport, watchdog, runtime, hitl, adapters, deliverability, cluster, onboarding, wiring,
   webhooks, backup_vault, dr_storage, heartbeat, dev_memory, control_bridge, ops_cli, audit_export, soak,
   telemetry, migrations_verifier, release_ops. Network clients only in the R12 IMPORT_EXCEPTIONS files.
+- core_os wave 2b (PR #2): db_repositories + tenant_guard (C2 Postgres, RLS, lockout), eac_attest, the ULTRA /
+  SHIFT packages and kv_cache_writer / kv_deploy_guard / public_export_verifier (C3-WAVE-2).
 - api/: control plane FastAPI (C2); api/live.py mounts it on core_os.control_bridge + extended feeds.
 - apps/dashboard (Next.js control center), apps/kv-cache-worker (read-only UI cache), tests/e2e (Playwright).
 - apps/eac-worker: Cloudflare Worker + SQLite Durable Object (ExecutionAuthCoordinator).
