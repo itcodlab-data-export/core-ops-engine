@@ -59,6 +59,25 @@ LIVE_CONNECTIONS_SQL = ("SELECT count(*) AS n FROM pg_stat_activity "
                         "WHERE datname = %s AND pid <> pg_backend_pid()")
 
 
+def settled_connection_count(admin_conn, dbname: str, *, timeout_s: float = 10.0, step_s: float = 0.02,
+                             clock=None, sleep=None) -> int:
+    """Open connections once the server has finished closing the ones the client already closed.
+
+    A backend leaves pg_stat_activity a moment after its client disconnects, so a read straight after close()
+    can still count it. This reads until the count is 0 or the deadline passes, and returns the last count:
+    a session that is really still open is still reported (fail closed), it is only waited for.
+    """
+    import time
+    clock, sleep = clock or time.monotonic, sleep or time.sleep
+    deadline = clock() + timeout_s
+    while True:
+        admin_conn.execute("SELECT pg_stat_clear_snapshot()")
+        count = live_connection_count(admin_conn, dbname)
+        if count == 0 or clock() >= deadline:
+            return count
+        sleep(step_s)
+
+
 def live_connection_count(admin_conn, dbname: str) -> int:
     """Open connections to `dbname`, read from an admin connection (the checker itself excluded)."""
     row = admin_conn.execute(LIVE_CONNECTIONS_SQL, (dbname,)).fetchone()
