@@ -33,7 +33,7 @@ jobs:
       - name: both leak gates, strict (0 failed / 0 skipped / 0 xfailed)
         env:
           HYGIENE_PUBLIC_STRICT: "1"
-        run: python -m pytest -q tests/test_public_repo_hygiene.py tests/hygiene --junitxml=hygiene-report.xml
+        run: python -m pytest -q tests/test_public_repo_hygiene.py tests/hygiene_v2 --junitxml=hygiene-report.xml
       - run: python tools/assert_clean_junit.py hygiene-report.xml
 
   python:
