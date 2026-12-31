@@ -84,8 +84,8 @@ FORBIDDEN_DIRS = {"rulebooks", "lessons", "memory", "secrets", "dumps", "backups
 FORBIDDEN_NAMES = {"claude.local.md", ".env", ".dev.vars", "id_rsa", "id_ed25519"}
 FORBIDDEN_SUFFIXES = (".csv", ".tsv", ".xlsx", ".xls", ".sqlite", ".sqlite3", ".db", ".pem", ".key", ".p12", ".pfx",
                       ".bundle", ".dump")
-REQUIRED_IGNORES = (".env", ".env.*", "*.pem", "*.key", "*.csv", "*.sqlite", "CLAUDE.local.md", "rulebooks/",
-                    "lessons/", "memory/", "node_modules/", ".dev.vars")
+REQUIRED_IGNORES = (".env", ".env.*", "*.pem", "*.key", "*.csv", "*.sqlite", "CLAUDE.local.md", "/rulebooks/",
+                    "/lessons/", "/memory/", "node_modules/", ".dev.vars")
 MAX_BYTES = 2_000_000
 
 

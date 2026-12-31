@@ -1,5 +1,5 @@
 /** Pure decision helpers behind the screens. Unknown or stale input always lands on the unsafe side. */
-import type { Overview, QueueItem } from "./contract";
+import type { Gates, Overview, QueueItem } from "./contract";
 
 export type Tone = "good" | "warn" | "bad" | "neutral";
 
@@ -33,3 +33,13 @@ export const isExpired = (iso: string, now: number): boolean => {
   const t = Date.parse(iso);
   return Number.isNaN(t) || now >= t;
 };
+
+/** Layer filter on the Gates screen. Anything unknown in the address means no filter, so no layer is hidden by accident. */
+export const LAYER_FILTERS = ["all", "enforced", "declined"] as const;
+export type LayerFilter = (typeof LAYER_FILTERS)[number];
+export const parseLayerFilter = (search: string): LayerFilter =>
+  LAYER_FILTERS.find((f) => f === new URLSearchParams(search).get("layers")) ?? "all";
+
+type Layer = Gates["gates"][number]["layers"][number];
+export const matchesFilter = (layer: Layer, filter: LayerFilter): boolean =>
+  filter === "all" || (layer.status === "PROTECTIVE") === (filter === "enforced");

@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "apply_only_to": "a clean export for the public repo; never the private repo",
+  "files": {}
+}

@@ -54,8 +54,45 @@ describe("forward", () => {
     vi.stubEnv("NEXT_PUBLIC_CONTROL_API_URL", "");
     expect(await get()).toEqual([503, "API_URL_NOT_SET"]);
   });
-  it("limits the body size", async () => {
-    expect((await forward(req("POST", `${C}/kill-switch`, {}, "x".repeat(16_385)), TOKEN)).status).toBe(413);
+  it("limits the body to 16,384 bytes, not characters", async () => {
+    const send = (body: string) => forward(req("POST", `${C}/kill-switch`, {}, body), TOKEN);
+    for (const fits of ["x".repeat(16_384), "é".repeat(8_192), "ग".repeat(5_461), "😀".repeat(4_096)]) {
+      expect((await send(fits)).status).toBe(200);
+      expect(upstream.mock.lastCall![1].body).toBe(fits); // passed on unchanged
+    }
+    upstream.mockClear();
+    for (const big of ["x".repeat(16_385), "é".repeat(8_193), "ग".repeat(5_462), "😀".repeat(4_097)]) {
+      expect(await code(await send(big))).toEqual([413, "BODY_TOO_LARGE"]);
+    }
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("stops reading an oversized body instead of buffering it", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(ctl) { pulled += 1; ctl.enqueue(new Uint8Array(4_096)); },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+    const r = new Request(`http://${HOST}${C}/kill-switch`, { method: "POST", body: endless, duplex: "half", headers: { host: HOST, origin: `http://${HOST}` } } as RequestInit);
+    expect((await forward(r, TOKEN)).status).toBe(413);
+    expect(pulled).toBeLessThan(8);
+    expect(cancelled).toBe(true);
+  });
+  it("refuses a declared oversize and broken UTF-8", async () => {
+    expect((await forward(req("POST", `${C}/kill-switch`, { "content-length": "16385" }, "{}"), TOKEN)).status).toBe(413);
+    const broken = new Request(`http://${HOST}${C}/kill-switch`, { method: "POST", body: new Uint8Array([0x7b, 0xff, 0x7d]), headers: { host: HOST, origin: `http://${HOST}` } });
+    expect(await code(await forward(broken, TOKEN))).toEqual([400, "BODY_NOT_TEXT"]);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+  it("checks origin and session before it looks at the body", async () => {
+    const big = "x".repeat(20_000);
+    expect(await code(await forward(req("POST", `${C}/kill-switch`, { origin: "https://evil.test" }, big), TOKEN))).toEqual([403, "CROSS_ORIGIN"]);
+    expect(await code(await forward(req("POST", `${C}/kill-switch`, {}, big), undefined))).toEqual([401, "UNAUTHENTICATED"]);
+  });
+  it.each(["/revalidate", "/sync"])("never passes the EAC route %s on, even with a session", async (path) => {
+    expect((await forward(req("POST", C + path, {}, "{}"), TOKEN)).status).toBe(404);
+    expect((await forward(req("POST", C + path, { origin: "https://evil.test" }, "{}"), undefined)).status).toBe(404);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
 
@@ -82,6 +119,10 @@ describe("session", () => {
     upstream.mockRejectedValue(new TypeError("refused"));
     const res = await login(TOKEN);
     expect([res.status, res.headers.get("set-cookie")]).toEqual([502, null]);
+  });
+  it("refuses an oversized sign-in without asking the API", async () => {
+    expect((await login("é".repeat(9_000))).status).toBe(413);
+    expect(upstream).not.toHaveBeenCalled();
   });
   it("clears the cookie on sign-out", () => expect(signOut(req("DELETE", "/session")).headers.get("set-cookie")).toContain("Max-Age=0"));
 });

@@ -5,7 +5,10 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
-Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+# Free text for the audit trail. Refused: NUL (PostgreSQL cannot store it), every other control character, line
+# separators and direction overrides, which could fake or hide log lines.
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500,
+                                          pattern=r"^[^\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]+$")]
 ChannelName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9_-]{0,31}$")]
 # Opaque reference or HMAC. Addresses do not fit, so contact data cannot slip in.
 Ref = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9:_.\-]{0,127}$")]

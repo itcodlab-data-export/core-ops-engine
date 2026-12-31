@@ -126,6 +126,47 @@ describe("gates", () => {
     expect(screen.getByTestId("check-CD-10").textContent).toContain("Unknown");
     expect(screen.getByTestId("gate-1-status").textContent).toBe("2 enforced, 1 declined");
   });
+  const shownLayers = () => screen.queryAllByTestId(/^layer-SH-/).map((el) => el.getAttribute("data-testid")!.slice(6));
+  it("filters the layers by status, unfolds the matches and keeps each gate's full count", async () => {
+    useTestApi();
+    render(<GatesScreen />);
+    await id("gate-matrix");
+    expect(screen.getByTestId("gate-filter-all").getAttribute("aria-pressed")).toBe("true");
+    expect(shownLayers()).toEqual(["SH-12", "SH-50", "SH-05", "SH-15", "SH-25", "SH-26"]);
+
+    await click("gate-filter-declined");
+    expect(shownLayers()).toEqual(["SH-05"]);
+    expect(screen.getByTestId("gate-filter-count").textContent).toBe("1 of 6 layers");
+    expect(screen.getByTestId("gate-1").querySelector("details")!.open).toBe(true);
+    expect(screen.getByTestId("gate-1-status").textContent).toBe("2 enforced, 1 declined");
+    expect(screen.getByTestId("gate-2").textContent).toContain("No declined layers in this gate");
+    expect(window.location.search).toBe("?layers=declined");
+
+    await click("gate-filter-enforced");
+    expect(shownLayers()).toEqual(["SH-12", "SH-50", "SH-15", "SH-25", "SH-26"]);
+    await click("gate-filter-all");
+    expect(shownLayers()).toHaveLength(6);
+    expect(window.location.search).toBe("");
+    expect(screen.getByTestId("gate-1").querySelector("details")!.open).toBe(false);
+  });
+  it.each([["?layers=declined", "declined"], ["?layers=enforced", "enforced"], ["?layers=%3Cscript%3E", "all"], ["", "all"]])(
+    "opens %s with the filter %s", async (search, active) => {
+      window.history.replaceState(null, "", `/gates${search}`);
+      useTestApi();
+      render(<GatesScreen />);
+      await waitFor(() => expect(screen.getByTestId(`gate-filter-${active}`).getAttribute("aria-pressed")).toBe("true"));
+      window.history.replaceState(null, "", "/");
+    });
+  it("keeps the filter after a refresh and sends nothing", async () => {
+    const api = useTestApi();
+    render(<GatesScreen />);
+    await click("gate-filter-declined");
+    await click("refresh-button");
+    await waitFor(() => expect(api.calls).toHaveLength(2));
+    expect(shownLayers()).toEqual(["SH-05"]);
+    expect(api.posts()).toHaveLength(0);
+    window.history.replaceState(null, "", "/");
+  });
   it("shows a safety lock mismatch", async () => {
     useTestApi((s) => { s.gates.safety_guard.status = "SAFETY_LOCK_MISMATCH"; });
     render(<GatesScreen />);

@@ -1,0 +1,174 @@
+# Hardened CI for the public repo. Activate: copy to .github/workflows/ci.yml there (instead of public-ci.yml).
+# Read-only token, no repository secrets, every action pinned to a commit.
+#
+# Require exactly one check in branch protection: "ci-gate". It passes only when every job below succeeded.
+# While apps/dashboard or tests/e2e is missing, the dashboard job is skipped and labelled, and ci-gate stays red.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: hygiene (strict leak gate + R1-R12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: leak gate
+        env:
+          HYGIENE_PUBLIC_STRICT: "1"
+        run: python -m pytest tests/hygiene_v2/ -q --junitxml=pytest-report.xml
+      - run: python tools/assert_clean_junit.py pytest-report.xml
+      - run: python tools/check_pr_rules.py
+
+  python:
+    name: python (pytest, real Postgres)
+    needs: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      CORE_OS_TEST_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - name: control plane API requirements, once api/ exists
+        run: |
+          if [ -d api ]; then python -m pip install -r api/requirements.txt; fi
+      - run: python -m pytest -q -rA --junitxml=pytest-report.xml
+      - run: python tools/assert_clean_junit.py pytest-report.xml
+
+  workers:
+    name: ${{ matrix.app }} (vitest + tsc)
+    needs: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [eac-worker, kv-cache-worker]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/${{ matrix.app }}/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx vitest run --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml
+      - run: python3 ../../tools/assert_clean_junit.py vitest-report.xml
+
+  dashboard-guard:
+    name: dashboard guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      present: ${{ steps.check.outputs.present }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: check
+        id: check
+        run: |
+          set -euo pipefail
+          if [ ! -e apps/dashboard ] || [ ! -e tests/e2e ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=dashboard SKIPPED::apps/dashboard or tests/e2e is not on this branch; ci-gate stays red"
+            exit 0
+          fi
+          for f in apps/dashboard/package.json apps/dashboard/package-lock.json \
+                   tests/e2e/package.json tests/e2e/package-lock.json; do
+            if [ ! -f "$f" ]; then echo "::error::$f is missing"; exit 1; fi
+          done
+          echo "present=true" >> "$GITHUB_OUTPUT"
+
+  dashboard:
+    name: dashboard (tsc + vitest + build + E2E)
+    needs: [hygiene, dashboard-guard]
+    if: needs.dashboard-guard.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            apps/dashboard/package-lock.json
+            tests/e2e/package-lock.json
+      - name: dashboard tsc, vitest and build
+        working-directory: apps/dashboard
+        env:
+          NEXT_PUBLIC_CONTROL_API_URL: http://127.0.0.1:8000
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+      - name: E2E against the built dashboard
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+        run: |
+          set -euo pipefail
+          (cd apps/dashboard && npm run start -- --port 3000 > "$RUNNER_TEMP/dashboard.log" 2>&1 &)
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$E2E_BASE_URL"
+          cd tests/e2e
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npx playwright install --with-deps chromium
+          npm test
+
+  ci-gate:
+    name: ci-gate
+    if: always()
+    needs: [hygiene, python, workers, dashboard-guard, dashboard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every job must have succeeded (skipped counts as failed)
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then echo "::error::a required job is '$r'"; exit 1; fi
+          done

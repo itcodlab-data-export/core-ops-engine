@@ -1,11 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActionDialog, Field } from "@/components/action-dialog";
 import { PageFrame } from "@/components/page-frame";
 import { Button, Code, DataTable, Empty, Hash, Panel, Status } from "@/components/ui";
 import { controlApi } from "@/lib/control-api";
 import { type Gates, reasonOk } from "@/lib/contract";
 import { fmtNumber, fmtTime, humanize, NOT_REPORTED } from "@/lib/format";
+import { LAYER_FILTERS, type LayerFilter, matchesFilter, parseLayerFilter } from "@/lib/rules";
 import { useResource } from "@/lib/use-resource";
 
 type Channel = Gates["channels"][number];
@@ -18,6 +19,7 @@ export function GatesScreen() {
   const [target, setTarget] = useState<Channel | null>(null);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [filter, setFilter] = useLayerFilter();
 
   return (
     <PageFrame title="Gates" intro="Every send passes four gates. One block is enough to stop it." resource={resource} notice={notice}>
@@ -26,7 +28,10 @@ export function GatesScreen() {
           <LockPanel lock={d.safety_guard} />
           <Panel title="Policy gates" testId="gate-matrix" note="Declined layers are never built, so they always block social sends. Mail does not use them.">
             {d.gates.length === 0 ? <Empty>No gates reported. Treat every send as blocked.</Empty> : (
-              <div className="grid gap-x-14 gap-y-2 md:grid-cols-2">{d.gates.map((g) => <GateBlock key={g.gate} gate={g} />)}</div>
+              <>
+                <FilterBar gates={d.gates} filter={filter} onChange={setFilter} />
+                <div className="grid gap-x-14 gap-y-2 md:grid-cols-2">{d.gates.map((g) => <GateBlock key={`${g.gate}/${filter}`} gate={g} filter={filter} />)}</div>
+              </>
             )}
           </Panel>
           <Panel title="Rate limits" testId="rate-limits" note="The fixed ceilings that the gates enforce.">
@@ -99,7 +104,31 @@ function LockPanel({ lock }: { lock: Gates["safety_guard"] }) {
   );
 }
 
-function GateBlock({ gate }: { gate: Gates["gates"][number] }) {
+/** The filter lives in the address (/gates?layers=declined), so a filtered view can be reloaded and shared. */
+function useLayerFilter(): [LayerFilter, (f: LayerFilter) => void] {
+  const [filter, setFilter] = useState<LayerFilter>("all");
+  useEffect(() => setFilter(parseLayerFilter(window.location.search)), []);
+  return [filter, (f) => {
+    setFilter(f);
+    window.history.replaceState(window.history.state, "", f === "all" ? window.location.pathname : `?layers=${f}`);
+  }];
+}
+
+function FilterBar({ gates, filter, onChange }: { gates: Gates["gates"]; filter: LayerFilter; onChange: (f: LayerFilter) => void }) {
+  const layers = gates.flatMap((g) => g.layers);
+  const shown = layers.filter((l) => matchesFilter(l, filter)).length;
+  return (
+    <div role="group" aria-label="Show layers" className="mb-5 flex flex-wrap items-center gap-2" data-testid="gate-filter">
+      {LAYER_FILTERS.map((f) => (
+        <Button key={f} testId={`gate-filter-${f}`} aria-pressed={f === filter} variant={f === filter ? "primary" : "quiet"} onClick={() => onChange(f)}>{humanize(f)}</Button>
+      ))}
+      <span role="status" className="ml-1 text-[14px] tabular-nums text-muted" data-testid="gate-filter-count">{shown} of {layers.length} layers</span>
+    </div>
+  );
+}
+
+function GateBlock({ gate, filter }: { gate: Gates["gates"][number]; filter: LayerFilter }) {
+  const layers = gate.layers.filter((l) => matchesFilter(l, filter));
   const active = gate.layers.filter((l) => l.status === "PROTECTIVE").length;
   return (
     <div className="border-t border-line pt-4" data-testid={`gate-${gate.gate}`}>
@@ -107,11 +136,12 @@ function GateBlock({ gate }: { gate: Gates["gates"][number] }) {
         <h3 className="font-semibold">Gate {gate.gate}: {gate.name}</h3>
         <span className="shrink-0 text-[14px] text-muted" data-testid={`gate-${gate.gate}-status`}>{active} enforced, {gate.layers.length - active} declined</span>
       </div>
-      <details className="mt-1 pb-3">
+      <details className="mt-1 pb-3" open={filter !== "all"}>
         <summary className="min-h-11 py-2.5 text-[14px] text-action">Show layers</summary>
         <ul className="divide-y divide-line text-[14px]">
-          {gate.layers.map((l) => (
-            <li key={l.layer_id} className="flex justify-between gap-4 py-2">
+          {layers.length === 0 ? <li className="py-2 text-muted">No {filter} layers in this gate</li> : null}
+          {layers.map((l) => (
+            <li key={l.layer_id} data-testid={`layer-${l.layer_id}`} className="flex justify-between gap-4 py-2">
               <span className="min-w-0"><span className="mr-2 tabular-nums text-muted">{l.layer_id}</span>{l.name}</span>
               <span className="shrink-0">{l.status === "PROTECTIVE" ? <Status tone="good">Enforced</Status> : <Status tone="neutral">Declined</Status>}</span>
             </li>
