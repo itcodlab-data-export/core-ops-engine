@@ -1,5 +1,5 @@
--- itcodlab-core-os  proposed migration 003: control plane tables
--- Lives here until Master Shift copies it into migrations/. Forward-only, double-apply safe.
+-- migration 003: control plane tables (C2)
+-- Forward-only, double-apply safe.
 -- No contact data: refs, HMACs and digests only.
 
 -- Which tenant owns a branch. Every job and account belongs to a tenant through its branch.

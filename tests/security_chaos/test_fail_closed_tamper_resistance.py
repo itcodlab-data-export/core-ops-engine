@@ -236,8 +236,8 @@ def test_an_opt_out_stops_every_branch(db, eac):
     assert rules == ["SUPPRESSED", "SUPPRESSED"]
 
 
-# ---------------- known gap ----------------
-def test_gap_changed_payload_gets_a_new_idempotency_key(db, eac):
+# ---------------- closed gap (was known_gap, now enforced) ----------------
+def test_fixed_one_job_holds_one_idempotency_key(db, eac):
     """Needs direct database access: a sent job forced to QUEUED with another payload is sent again, because the
     key covers the payload and idempotency_keys has no unique job_id. No code path in core_os does this."""
     make_job(db, 1)
@@ -248,9 +248,8 @@ def test_gap_changed_payload_gets_a_new_idempotency_key(db, eac):
                      "payload_json = payload_json || '{\"template\": \"t2\"}'")
     outbox.run_once(db, eac)
     again = claimed(db, "w2")
-    with contracts.known_gap("one job_id can hold only one idempotency key"):
-        try:
-            g.dispatch(again, g.authorize(again).permit, provider)
-        except CoreOSError:
-            pass
-        assert len(provider.sent) == 1, "the same job was sent twice"
+    try:
+        g.dispatch(again, g.authorize(again).permit, provider)
+    except CoreOSError:
+        pass
+    assert len(provider.sent) == 1, "the same job was sent twice"

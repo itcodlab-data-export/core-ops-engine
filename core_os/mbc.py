@@ -52,10 +52,19 @@ class Job:
         )
 
 
+MAX_PAYLOAD_BYTES = 64 * 1024  # one job carries one message, never a file
+
+
 def enqueue(db: Database, *, job_id: str, branch: str, account_id: str, prospect_key: str,
             contact_hmac: str, jurisdiction: str = "UNKNOWN", platform: str = "mail",
             channel: str = "mail", action: str = "send", payload: dict | None = None) -> bool:
-    """Insert a QUEUED job. Re-enqueue of the same job_id is a no-op (returns False)."""
+    """Insert a QUEUED job. Re-enqueue of the same job_id is a no-op (returns False).
+
+    A payload over MAX_PAYLOAD_BYTES of JSON is refused the same way (returns False, nothing stored).
+    """
+    body = json.dumps(payload or {})
+    if len(body.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        return False
     with db.session() as conn:
         cur = conn.execute(
             """INSERT INTO mbc_jobs (job_id, branch, account_id, prospect_key, contact_hmac,
@@ -63,7 +72,7 @@ def enqueue(db: Database, *, job_id: str, branch: str, account_id: str, prospect
                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT (job_id) DO NOTHING""",
             (job_id, branch, account_id, prospect_key, contact_hmac, jurisdiction.upper(),
-             platform, channel, action, json.dumps(payload or {})),
+             platform, channel, action, body),
         )
         return cur.rowcount == 1
 

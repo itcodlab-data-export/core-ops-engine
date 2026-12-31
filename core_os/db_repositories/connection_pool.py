@@ -25,7 +25,8 @@ CONNECT_TIMEOUT_S = 10
 STATEMENT_TIMEOUT_MS = 15_000
 ATTEMPTS = 3
 BACKOFF_S = 0.5
-SCHEMA_DIR = Path(__file__).resolve().parent / "schema"
+SCHEMA_DIR = Path(__file__).resolve().parents[2] / "migrations"
+CONTROL_SCHEMA = ("003_control_plane", "004_control_plane_rls")  # also applied by core_os.db.apply_migrations
 
 
 class NeonConnections:
@@ -86,7 +87,7 @@ def _limit(conn: psycopg.Connection) -> None:
 def apply_control_schema(conns: NeonConnections) -> list[str]:
     """Apply the proposed control plane schema after core_os.db.apply_migrations. Safe to repeat."""
     applied = []
-    for path in sorted(SCHEMA_DIR.glob("*.sql")):
+    for path in (SCHEMA_DIR / f"{name}.sql" for name in CONTROL_SCHEMA):
         with conns.session() as conn:
             conn.execute(path.read_text(encoding="utf-8"))
         applied.append(path.stem)

@@ -66,7 +66,7 @@ def test_error_rolls_the_block_back(conns, system, db):
 
 def test_schema_applies_twice_and_follows_the_migration_rules(conns):
     assert cp.apply_control_schema(conns) == ["003_control_plane", "004_control_plane_rls"]
-    for path in cp.SCHEMA_DIR.glob("*.sql"):
+    for path in (cp.SCHEMA_DIR / f"{n}.sql" for n in cp.CONTROL_SCHEMA):
         sql = re.sub(r"--[^\n]*", "", path.read_text())
         assert not re.search(r"^\s*(DROP|TRUNCATE|DELETE)\b", sql, re.I | re.M)
         assert not re.search(r"CREATE\s+(UNIQUE\s+)?(TABLE|INDEX)\s+(?!IF NOT EXISTS)", sql, re.I)

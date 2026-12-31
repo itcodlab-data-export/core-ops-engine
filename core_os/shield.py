@@ -155,7 +155,7 @@ def run_gates(ctx: Context, stage: str) -> ShieldResult:
 
 
 # ---------------- Gate 1: pre-flight ----------------
-_SECRET_KEY = re.compile(r"passw|cookie|totp|secret|session|credential|api_?key|token|private_?key", re.I)
+_SECRET_KEY = re.compile(r"passw|pwd|cookie|totp|secret|session|credential|api[_-]?key|token|private[_-]?key|authori[sz]ation|bearer", re.I)
 
 
 def _has_secret(value: Any) -> bool:

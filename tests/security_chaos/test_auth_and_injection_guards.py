@@ -155,49 +155,56 @@ def authorize_with_field(db, eac, name) -> upe.Decision:
     return gate(db, eac).authorize(job)
 
 
+# Audited: each file builds SQL only from repo files or fixed clauses, never from input.
+DYNAMIC_SQL = {
+    "core_os/db.py": "runs the migration files",
+    "core_os/mbc.py": "adds one of two constant lease clauses",
+    "core_os/cluster/dev_memory.py": "adds an empty or a constant WHERE clause",
+    "core_os/chaos_drills/migration_guard.py": "replays the migration files",
+    "core_os/db_repositories/connection_pool.py": "applies the control schema files",
+}
+
+
 def test_every_sql_statement_is_a_constant():
     """User input can only travel as a bound parameter. Every f-string or format() in execute() is listed here."""
-    dynamic = []
-    for path in sorted(Path(mbc.__file__).parent.rglob("*.py")):
+    root = Path(mbc.__file__).parent
+    dynamic = set()
+    for path in sorted(root.rglob("*.py")):
         for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("execute", "executemany"):
-                bad = [x for x in ast.walk(n.args[0]) if isinstance(x, (ast.JoinedStr, ast.Call, ast.Mod))]
-                if bad:
-                    dynamic.append(path.name)
-    # db.py runs the migration files; mbc.py adds one of two constant lease clauses.
-    assert dynamic == ["db.py", "mbc.py"]
+                if not n.args:  # a client library's request.execute(): no SQL text
+                    continue
+                if any(isinstance(x, (ast.JoinedStr, ast.Call, ast.Mod)) for x in ast.walk(n.args[0])):
+                    dynamic.add(path.relative_to(root.parent).as_posix())
+    assert dynamic == set(DYNAMIC_SQL)
 
 
-# ---------------- known gaps ----------------
+# ---------------- closed gaps (were known_gap, now enforced) ----------------
 @pytest.mark.parametrize("bad", [{"type": ["opt_out"]}, {"source": ["mail_provider"]}, {"signature": "\u00e9" * 64}])
-def test_gap_malformed_event_types_crash_instead_of_being_rejected(db, bad):
+def test_fixed_malformed_event_types_are_rejected(db, bad):
     """Fail closed either way: nothing is written. But the caller sees TypeError, not InboundRejected."""
     before = counts(db)
-    with contracts.known_gap("InboundProcessor.validate handles wrong types"):
-        try:
-            inbound.InboundProcessor(db, KEY).process({**event(contact_hmac="h"), **bad})
-        except InboundRejected:
-            pass
-        except TypeError as exc:
-            raise AssertionError("TypeError instead of InboundRejected") from exc
+    try:
+        inbound.InboundProcessor(db, KEY).process({**event(contact_hmac="h"), **bad})
+    except InboundRejected:
+        pass
+    except TypeError as exc:
+        raise AssertionError("TypeError instead of InboundRejected") from exc
     assert counts(db) == before
 
 
-def test_gap_core_accepts_any_text_as_a_contact_reference(db):
+def test_fixed_core_accepts_only_opaque_contact_references(db):
     """C2 and D3 validate references; core_os itself does not, so an address could be stored as contact_hmac."""
     n = iter(range(10_000))
-    with contracts.known_gap("core_os validates contact_hmac"):
-        contracts.refs_are_opaque(lambda v: inbound.InboundProcessor(db, KEY).process(event(eid=f"e-{next(n)}", contact_hmac=v)))
+    contracts.refs_are_opaque(lambda v: inbound.InboundProcessor(db, KEY).process(event(eid=f"e-{next(n)}", contact_hmac=v)))
 
 
 @pytest.mark.parametrize("name", ["api-key", "private-key", "pwd", "authorization"])
-def test_gap_credential_field_names_that_sh12_misses(db, eac, name):
-    with contracts.known_gap(f"SH-12 also blocks the field name {name!r}"):
-        assert authorize_with_field(db, eac, name).verdict != "ALLOW", f"{name} went through"
+def test_fixed_credential_field_names_are_blocked_by_sh12(db, eac, name):
+    assert authorize_with_field(db, eac, name).verdict != "ALLOW", f"{name} went through"
 
 
-def test_gap_payload_size_is_unlimited(db):
-    with contracts.known_gap("enqueue() caps the payload size"):
-        stored = mbc.enqueue(db, job_id="big", branch="b", account_id="a", prospect_key="p", contact_hmac="h",
-                             payload={"note": "x" * 5_000_000})
-        assert not stored, "a 5 MB payload was stored"
+def test_fixed_payload_size_is_capped(db):
+    stored = mbc.enqueue(db, job_id="big", branch="b", account_id="a", prospect_key="p", contact_hmac="h",
+                         payload={"note": "x" * 5_000_000})
+    assert not stored, "a 5 MB payload was stored"

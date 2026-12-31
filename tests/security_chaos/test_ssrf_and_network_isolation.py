@@ -27,16 +27,31 @@ def client(base: str) -> HttpEACClient:
     return HttpEACClient(base, SYNC_TOKEN, TOKEN, timeout_s=2)
 
 
-def test_only_the_eac_client_can_reach_the_network():
-    """main has no fetcher and no user-supplied URL, so this is its SSRF boundary."""
-    users, opens = set(), set()
+# The only files that may open a connection: exactly the reviewed R12 import exceptions (tools/check_pr_rules.py).
+REVIEWED_CLIENTS = {"eac.py", "http_wire.py", "stdlib_http.py"}
+# In-process only: drives an ASGI app with asyncio, never a socket.
+IN_PROCESS = {"asgi_probe.py"}
+ASYNC_NET = {"open_connection", "start_server", "create_connection", "open_unix_connection", "start_unix_server",
+             "create_server", "create_datagram_endpoint", "sock_connect"}
+
+
+def test_only_the_reviewed_clients_can_reach_the_network():
+    """The SSRF boundary of core_os: the reviewed HTTP clients, nothing else."""
+    from tools.check_pr_rules import IMPORT_EXCEPTIONS
+    assert {Path(p).name for p, _ in IMPORT_EXCEPTIONS} == REVIEWED_CLIENTS
+    users, opens, async_net = set(), set(), set()
     for path in sorted(Path(eac_mod.__file__).parent.rglob("*.py")):
         for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) and not n.level else []
             users |= {path.name for m in names if m.split(".")[0] in NETWORK}
             if isinstance(n, ast.Attribute) and n.attr in ("urlopen", "Request", "build_opener"):
                 opens.add((path.name, n.attr))
-    assert users == {"eac.py"} and opens == {("eac.py", "Request"), ("eac.py", "build_opener")}
+            if isinstance(n, ast.Attribute) and n.attr in ASYNC_NET:
+                async_net.add(path.name)
+    assert users == REVIEWED_CLIENTS | IN_PROCESS
+    assert {name for name, _ in opens} <= REVIEWED_CLIENTS
+    assert ("eac.py", "Request") in opens and ("eac.py", "build_opener") in opens
+    assert not async_net, f"asyncio network calls in {sorted(async_net)}"
 
 
 @pytest.mark.parametrize("answer", [None, [], "ALLOW", {"verdict": "allow"}, {"verdict": ["ALLOW"]}, {"verdict": True}, {"ok": True}])
@@ -98,13 +113,12 @@ def test_eac_client_accepts_only_public_https_addresses():
     contracts.urls_are_guarded(client, needs_dns=False)
 
 
-# ---------------- known gap ----------------
-def test_gap_secrets_in_tracebacks_are_not_redacted():
+# ---------------- closed gap (was known_gap, now enforced) ----------------
+def test_fixed_secrets_in_tracebacks_are_redacted():
     """RedactingFilter cleans the message but not exc_info, so log.exception() prints the secret."""
     broker = sb.SecretBroker(sb.KeyRing({1: b"r" * 32}))
     broker.seal("b", "a", "chaos-traceback-0001")
-    with contracts.known_gap("RedactingFilter covers tracebacks"):
-        contracts.logs_hide(sb.RedactingFilter(), "chaos-traceback-0001")
+    contracts.logs_hide(sb.RedactingFilter(), "chaos-traceback-0001")
 
 
 def test_payload_lists_are_consistent():
