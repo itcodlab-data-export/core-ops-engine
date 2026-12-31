@@ -15,6 +15,7 @@ from core_os import outbox
 from core_os.eac import EACClient, HttpEACClient
 from core_os.tenant_guard.admin_audit_chain import AuditActor, AuditRow
 from core_os.tenant_guard.api_rate_limiter import RateLimitMiddleware
+from core_os.tenant_guard.auth_lockout import MIN_KEY_BYTES as MIN_LOCKOUT_KEY_BYTES, AuthLockoutMiddleware, PgLockoutStore
 from core_os.tenant_guard.rls_context import check_tenant_id
 
 from . import errors as repo_errors
@@ -81,5 +82,19 @@ def create_control_app(env: Mapping[str, str] | None = None) -> Any:
     prefixes = {role: digest.hex()[:12] for role, digest in auth.digests.items()}
     app = create_app(build_control_services(conns, tenant, prefixes, HttpEACClient(*eac_env) if all(eac_env) else None),
                      auth)
-    app.add_middleware(RateLimitMiddleware)  # added last, so it runs before auth
+    key = source.get("CONTROL_API_LOCKOUT_KEY", "").encode()
+    if len(key) < MIN_LOCKOUT_KEY_BYTES:
+        raise repo_errors.RepositoryNotConfiguredError("LOCKOUT_KEY_NOT_CONFIGURED")
+    proxies = [p for p in source.get("CONTROL_API_TRUSTED_PROXIES", "").split(",") if p.strip()]
+    app.add_middleware(AuthLockoutMiddleware, store=PgLockoutStore(conns.session), tenant_id=tenant, key=key,
+                       is_valid_token=lambda token: _token_valid(auth, token), trusted_proxies=proxies)
+    app.add_middleware(RateLimitMiddleware)  # added last, so it runs first (write budgets)
     return app
+
+
+def _token_valid(auth: Any, token: str) -> bool:
+    try:
+        auth.authenticate(f"Bearer {token}")
+    except Exception:  # noqa: BLE001 - any refusal = not a valid token
+        return False
+    return True

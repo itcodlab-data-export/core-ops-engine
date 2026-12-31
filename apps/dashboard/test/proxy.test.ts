@@ -96,6 +96,26 @@ describe("forward", () => {
   });
 });
 
+describe("query strings (C5 finding 4)", () => {
+  it("passes an allowed, valid query on to the API", async () => {
+    await forward(req("GET", `${C}/reconciliation?limit=25`), TOKEN);
+    expect(upstream.mock.calls[0]![0]).toBe(`https://api.test${C}/reconciliation?limit=25`);
+    await forward(req("GET", `${C}/extended/suppression?cursor=MTI7Nw&limit=10`), TOKEN);
+    expect(upstream.mock.calls[1]![0]).toBe(`https://api.test${C}/extended/suppression?cursor=MTI7Nw&limit=10`);
+    await forward(req("GET", `${C}/overview`), TOKEN);
+    expect(upstream.mock.calls[2]![0]).toBe(`https://api.test${C}/overview`);
+  });
+
+  it("refuses unknown keys, repeats, bad values and any query on a write, without calling the API", async () => {
+    for (const path of ["/reconciliation?limit=0", "/reconciliation?limit=201", "/reconciliation?limit=5&limit=6",
+      "/reconciliation?offset=5", "/overview?limit=5", "/extended/suppression?cursor=a%2Fb", "/reconciliation?limit=1e2"]) {
+      expect(await code(await forward(req("GET", C + path), TOKEN))).toEqual([400, "QUERY_NOT_ALLOWED"]);
+    }
+    expect(await code(await forward(req("POST", `${C}/kill-switch?x=1`, {}, "{}"), TOKEN))).toEqual([400, "QUERY_NOT_ALLOWED"]);
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
 describe("session", () => {
   const login = (token: unknown, headers = {}) => signIn(req("POST", "/session", headers, JSON.stringify({ token })));
   it("stores an accepted token in a cookie that scripts cannot read", async () => {

@@ -2,7 +2,8 @@
 
 Add it last, so it runs first: app.add_middleware(RateLimitMiddleware). A refused call gets
 429 + Retry-After before auth, body parsing or any database work.
-- Auth failures: after too many 401s a client address is locked out until the window clears.
+- Auth failures: off by default. The scoped Postgres lockout (auth_lockout.py) replaces the old per-address
+  lockout, which behind one proxy locked every operator out. Pass `auth_failures` only for a standalone test.
 - Writes: each write endpoint has its own budget per client and token, so a flood on one
   endpoint cannot use up the kill switch's budget.
 State is in memory, per process. Any doubt inside the limiter is a refusal.
@@ -34,7 +35,7 @@ class Limit:
 
 @dataclass(frozen=True)
 class RatePolicy:
-    auth_failures: Limit = Limit(10, 300)
+    auth_failures: Limit | None = None
     default_write: Limit = Limit(30, 60)
     writes: Mapping[str, Limit] = field(default_factory=lambda: {
         "kill-switch": Limit(20, 60), "pause": Limit(30, 60), "resolve": Limit(60, 60),
@@ -95,7 +96,7 @@ class RateLimitMiddleware:
 
     def _refuse_for(self, scope: Mapping[str, Any]) -> int:
         client = self.client_key(scope)
-        wait = self.limiter.check(f"auth:{client}", self.policy.auth_failures)
+        wait = self.limiter.check(f"auth:{client}", self.policy.auth_failures) if self.policy.auth_failures else 0
         if wait or scope["method"] not in WRITE_METHODS:
             return wait
         token = dict(scope["headers"]).get(b"authorization", b"")
@@ -118,7 +119,7 @@ class RateLimitMiddleware:
             return
 
         async def watch(message: dict) -> None:
-            if message["type"] == "http.response.start" and message["status"] == 401:
+            if message["type"] == "http.response.start" and message["status"] == 401 and self.policy.auth_failures:
                 self.limiter.hit(f"auth:{self.client_key(scope)}", self.policy.auth_failures)
             await send(message)
         await self.app(scope, receive, watch)

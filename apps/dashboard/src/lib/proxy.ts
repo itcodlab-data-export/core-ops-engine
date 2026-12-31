@@ -18,6 +18,30 @@ const ALLOWED: ReadonlyArray<readonly [string, RegExp]> = [
   ["POST", new RegExp(`^/(?:channels/${REF}/pause|reconciliation/${REF}/resolve|approvals/${REF}/action)$`)],
 ];
 
+// Query strings the bridge passes on (C5 finding 4). Anything else, or a repeated or malformed value, is refused.
+const INT_1_200 = /^(?:[1-9]\d?|1\d\d|200)$/;
+const CURSOR = /^[A-Za-z0-9_-]{1,64}$/;
+const QUERY: ReadonlyArray<readonly [RegExp, Readonly<Record<string, RegExp>>]> = [
+  [/^\/reconciliation$/, { limit: INT_1_200 }],
+  [/^\/extended\/suppression$/, { limit: INT_1_200, cursor: CURSOR }],
+];
+
+/** "" (no query), "?a=b..." built only from allowed keys, or null = refuse. */
+export function allowedQuery(path: string, search: URLSearchParams): string | null {
+  const keys = [...search.keys()];
+  if (keys.length === 0) return "";
+  const rule = QUERY.find(([shape]) => shape.test(path))?.[1];
+  if (!rule || new Set(keys).size !== keys.length) return null;
+  const out = new URLSearchParams();
+  for (const key of keys) {
+    const value = search.get(key) ?? "";
+    const shape = Object.hasOwn(rule, key) ? rule[key] : undefined;
+    if (!shape || !shape.test(value)) return null;
+    out.set(key, value);
+  }
+  return `?${out.toString()}`;
+}
+
 export const fail = (status: number, code: string): Response =>
   Response.json({ error: { code, fields: [] } }, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -92,15 +116,20 @@ export async function upstream(method: string, path: string, token: string, body
 
 export async function forward(req: Request, token: string | undefined): Promise<Response> {
   let path: string;
+  let search: URLSearchParams;
   try {
-    path = decodeURIComponent(new URL(req.url).pathname).slice(PREFIX.length);
+    const url = new URL(req.url);
+    path = decodeURIComponent(url.pathname).slice(PREFIX.length);
+    search = url.searchParams;
   } catch {
     return fail(404, "NOT_FOUND");
   }
   if (!ALLOWED.some(([method, shape]) => method === req.method && shape.test(path))) return fail(404, "NOT_FOUND");
+  const query = req.method === "GET" ? allowedQuery(path, search) : [...search.keys()].length ? null : "";
+  if (query === null) return fail(400, "QUERY_NOT_ALLOWED");
   if (req.method !== "GET" && !sameOrigin(req)) return fail(403, "CROSS_ORIGIN");
   if (!tokenOk(token)) return fail(401, "UNAUTHENTICATED");
-  if (req.method === "GET") return upstream("GET", path, token);
+  if (req.method === "GET") return upstream("GET", path + query, token);
   const body = await readBody(req);
   return typeof body === "string" ? upstream("POST", path, token, body) : body;
 }

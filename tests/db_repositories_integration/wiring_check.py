@@ -22,7 +22,7 @@ READS = ("/overview", "/gates", "/reconciliation?limit=120", "/approvals", "/cha
 def env(db):
     return {"NEON_DSN": db._dsn, "CONTROL_TENANT_ID": "tenant-a", "CONTROL_API_TOKEN": "test-admin-" + "x" * 32,
             "CONTROL_API_TOKEN_OPERATOR": "test-operator-" + "x" * 32,
-            "CONTROL_API_TOKEN_AUDITOR": "test-auditor-" + "x" * 32}
+            "CONTROL_API_TOKEN_AUDITOR": "test-auditor-" + "x" * 32, "CONTROL_API_LOCKOUT_KEY": "test-lockout-" + "k" * 32}
 
 
 def client(app, env, role="ADMIN"):
@@ -42,7 +42,7 @@ def test_empty_database_answers_every_screen(admin):
 
 
 def test_missing_settings_stop_the_start(env):
-    for name in ("NEON_DSN", "CONTROL_TENANT_ID"):
+    for name in ("NEON_DSN", "CONTROL_TENANT_ID", "CONTROL_API_LOCKOUT_KEY"):
         with pytest.raises(RepositoryNotConfiguredError):
             create_control_app({k: v for k, v in env.items() if k != name})
 
