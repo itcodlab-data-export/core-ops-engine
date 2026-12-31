@@ -6,7 +6,7 @@ import pytest
 from core_os.spam_linter.copy_linter import lint, lint_body, lint_subject, render_guard, require_clean, shouting
 from core_os.spam_linter.violations import Code, LintBlocked
 
-FOOTER = ('Asha Rao, IT Code Lab\n1 Example Street, Example City 000000\n'
+FOOTER = ('Asha Rao, Core Ops\n1 Example Street, Example City 000000\n'
           'Not the right person, or not interested? Reply "no thanks" and I will not email you again.')
 
 

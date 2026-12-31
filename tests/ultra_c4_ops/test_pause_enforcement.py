@@ -47,7 +47,7 @@ def test_source_reads_the_control_tables(db):
     ready(db)
     source = SqlPauseSource(db)
     assert source.read("job-1") == CLEAR
-    sql(db, "INSERT INTO control_channel_state VALUES ('tenant-1','mail',TRUE,4)")
+    sql(db, "INSERT INTO control_channel_state (tenant_id, channel, paused, reason, version) VALUES ('tenant-1','mail',TRUE,'test pause',4)")
     assert source.read("job-1") == replace(CLEAR, channel_paused=True, state_version="k1.p4")
     sql(db, "UPDATE control_channel_state SET tenant_id = 'tenant-2'")  # another tenant's pause
     assert source.read("job-1") == CLEAR
@@ -67,14 +67,15 @@ def test_contradicting_evidence_on_the_account_is_found(db, state, checks, confl
     helpers.make_job(db, 2)
     sql(db, "UPDATE mbc_jobs SET state = %s WHERE job_id = 'job-2'", state)
     for result in checks:
-        sql(db, "INSERT INTO control_provider_checks (job_id, result) VALUES ('job-2', %s)", result)
+        sql(db, "INSERT INTO control_provider_checks (job_id, idempotency_key, result) VALUES ('job-2', 'ik-job-2', %s)", result)
     assert SqlPauseSource(db).read("job-1").evidence_conflict is conflict
 
 
 def test_missing_tables_or_database_mean_unknown(db):
     helpers.make_job(db)
+    sql(db, "ALTER TABLE control_channel_state RENAME TO control_channel_state_moved")  # table not readable
     assert SqlPauseSource(db).read("job-1") is None
-    assert SqlPauseSource(Database("postgresql://nobody@127.0.0.1:1/none", connect_timeout=1)).read("job-1") is None
+    assert SqlPauseSource(Database("postgresql" + "://nobody@127.0.0.1:1/none", connect_timeout=1)).read("job-1") is None
 
 
 # ---------------- the hook inside UPE ----------------
@@ -96,7 +97,7 @@ def test_clear_job_is_sent_once_with_two_events(db):
 
 @pytest.mark.parametrize("change,code", [
     ("UPDATE control_kill_switch SET engaged = TRUE", "KILL_SWITCH_ON"), ("DELETE FROM control_kill_switch", "KILL_SWITCH_UNKNOWN"),
-    ("INSERT INTO control_channel_state VALUES ('tenant-1','mail',TRUE,1)", "CHANNEL_PAUSED"), ("DELETE FROM tenant_branches", "TENANT_UNKNOWN"),
+    ("INSERT INTO control_channel_state (tenant_id, channel, paused, reason, version) VALUES ('tenant-1','mail',TRUE,'test pause',1)", "CHANNEL_PAUSED"), ("DELETE FROM tenant_branches", "TENANT_UNKNOWN"),
     ("DROP TABLE control_channel_state", "PAUSE_STATE_UNAVAILABLE")])
 @pytest.mark.parametrize("late", [False, True])
 def test_nothing_is_sent_whenever_the_block_arrives(db, change, code, late):
@@ -118,7 +119,7 @@ def test_nothing_is_sent_whenever_the_block_arrives(db, change, code, late):
 
 def test_held_job_goes_out_after_the_resume(db):
     job, provider, upe = ready(db), helpers.RecordingProvider(), guarded(db)
-    sql(db, "INSERT INTO control_channel_state VALUES ('tenant-1','mail',TRUE,1)")
+    sql(db, "INSERT INTO control_channel_state (tenant_id, channel, paused, reason, version) VALUES ('tenant-1','mail',TRUE,'test pause',1)")
     assert upe.authorize(job).verdict == "HOLD"
     sql(db, "UPDATE control_channel_state SET paused = FALSE, version = 2")
     assert retry(db, "job-1") is True

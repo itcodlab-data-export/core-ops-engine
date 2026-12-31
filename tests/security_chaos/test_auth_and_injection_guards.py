@@ -102,19 +102,22 @@ def test_event_signed_with_another_key_or_changed_after_signing_is_rejected(db):
 
 
 @pytest.mark.parametrize("text", HOSTILE)
-def test_signed_hostile_opt_out_touches_only_its_own_row(db, eac, text):
+def test_signed_hostile_opt_out_is_refused_and_touches_nothing(db, eac, text):
+    """A contact reference must be opaque: hostile text is refused before any row is written."""
     make_job(db, 1)
     p = inbound.InboundProcessor(db, KEY, eac=eac)
-    assert p.process(event(contact_hmac=text)).action == "suppressed"
-    c = counts(db)
-    assert (c["global_suppression"], c["mbc_jobs"], c["raw_leads_intake"]) == (1, 1, 1)
+    before = counts(db)
+    with pytest.raises(InboundRejected):
+        p.process(event(contact_hmac=text))
+    assert counts(db) == before
+    assert p.process(event(eid="e-ok", contact_hmac="acct-mail_01:v1.2")).action == "suppressed"
     [job] = mbc.claim_batch(db, "w", 1, used_cu_hours=0)
     assert gate(db, eac).authorize(job).verdict == "ALLOW"  # nobody else was suppressed
 
 
 def test_nul_in_a_signed_event_rolls_the_whole_transaction_back(db):
     before = counts(db)
-    with pytest.raises((psycopg.Error, ValueError)):
+    with pytest.raises(InboundRejected):  # refused by the reference rule before the database sees it
         inbound.InboundProcessor(db, KEY).process(event(contact_hmac=NUL))
     assert counts(db) == before  # also no dedup row, so the corrected event can still be delivered
 

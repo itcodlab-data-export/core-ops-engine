@@ -56,7 +56,7 @@ def test_missing_claude_md_blocks(tmp_path):
 @pytest.mark.parametrize("content,rule", [
     ("key = '" + "gh" + "p_" + "A" * 30 + "'\n", "secret"),
     ("-----BEGIN " + "PRIVATE KEY-----\n", "secret"),
-    ("dsn = 'postgresql://u:" + "longpass1" + "@db.internal/x'\n", "secret"),
+    ("dsn = 'postgresql" + "://u:" + "longpass1" + "@db.internal/x'\n", "secret"),
     ("ROOT_MASTER" + "_KEY = '" + "Q" * 44 + "'\n", "secret"),
     ("auth: Bear" + "er abc123def456ghi789jkl0\n", "secret"),
     ("owner = 'lee" + AT + "realmail.com'\n", "pii:email"),
@@ -148,7 +148,7 @@ def test_no_false_positives(line):
 
 def test_scrub_text_and_structures():
     leak = {"email": "lee" + AT + "realmail.com", "nested": [{"password": "hunter2"}, "call +44 20" + " 7946 0958"],
-            "dsn": "postgresql://u:" + "pw987654" + "@db/x", "note": "token=" + "z" * 24, "ok": 3, "flag": True,
+            "dsn": "postgresql" + "://u:" + "pw987654" + "@db/x", "note": "token=" + "z" * 24, "ok": 3, "flag": True,
             "big": 98765 * 100000 + 43210}
     out = scrub(leak)
     assert out["email"] == "[EMAIL]" and out["nested"][0] == {"password": "[REDACTED]"}

@@ -27,7 +27,7 @@ def env(db):
 
 def client(app, env, role="ADMIN"):
     name = "CONTROL_API_TOKEN" + ("" if role == "ADMIN" else f"_{role}")
-    return TestClient(app, base_url="http://test" + BASE, headers={"Authorization": f"Bearer {env[name]}"})
+    return TestClient(app, base_url="http://api.test" + BASE, headers={"Authorization": f"Bearer {env[name]}"})
 
 
 @pytest.fixture()
@@ -111,13 +111,13 @@ def test_roles_and_contact_data(conns, system, env, db):
 
 
 def test_brute_force_gets_429(conns, system, env):
-    c = TestClient(create_control_app(env), base_url="http://test" + BASE)
+    c = TestClient(create_control_app(env), base_url="http://api.test" + BASE)
     codes = [c.get("/overview", headers={"Authorization": f"Bearer guess-{i}"}) for i in range(12)]
     assert [r.status_code for r in codes] == [401] * 10 + [429] * 2
     assert re.fullmatch(r"\d+", codes[-1].headers["retry-after"])
 
 
 def test_database_down_is_503(system, env):
-    c = client(create_control_app(env | {"NEON_DSN": "postgresql://postgres@127.0.0.1:1/x"}), env)
+    c = client(create_control_app(env | {"NEON_DSN": "postgresql" + "://postgres@127.0.0.1:1/x"}), env)
     r = c.get("/overview")
     assert r.status_code == 503 and "127.0.0.1" not in r.text

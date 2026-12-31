@@ -1,6 +1,6 @@
 # C4 ultra handoff: extended telemetry, pause enforcement, shift manifest, parity checks
 
-Owner: IT Code Lab. Branch `feat/c4-ultra-marathon-telemetry-ui-ops`, code commit
+Owner: Core Ops. Branch `feat/c4-ultra-marathon-telemetry-ui-ops`, code commit
 `45acf59a39d7af0824ea160f3041e4f27986718e` (34 files). PR left open, nothing deployed. PR #13, PR #17 and every other
 worker's folder are untouched.
 

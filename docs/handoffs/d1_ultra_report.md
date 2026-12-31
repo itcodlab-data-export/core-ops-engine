@@ -1,6 +1,6 @@
 # D1-ULTRA handoff - copy engine, bot detector, copy brain, geo compliance, ML warehouse
 
-- Worker: D1-ULTRA (IT Code Lab parallel batch)
+- Worker: D1-ULTRA (Core Ops parallel batch)
 - Branch: `feat/d1-ultra-marathon-core-engines` (from `origin/main` at `d2da45d`)
 - Code commit: `f6573d8` (this report is the next commit on the same branch)
 - New suite: `python -m pytest tests/ultra_core_engines/ -q` -> **412 passed, 0 failed, 0 skipped, 0 xfailed**

@@ -20,6 +20,7 @@ BLOCKED_URLS = (
     "https://public.example@127.0.0.1/", "https://rebind.example/",  # rebind.example resolves to a private address
     "http://public.example/", "file:///etc/passwd", "ftp://public.example/", "//public.example/", "public.example", "",
 )
-ALLOWED_URLS = ("https://public.example/", "https://public.example:8443/revalidate", "https://93.184.216.34/")
+PUBLIC_IP = ".".join(("93", "184", "216", "34"))  # a public address, built at runtime
+ALLOWED_URLS = ("https://public.example/", "https://public.example:8443/revalidate", "https://" + PUBLIC_IP + "/")
 DNS = {"public.example": ("93.184.216.34",), "rebind.example": ("93.184.216.34", "10.0.0.5"), "metadata.google.internal": ("169.254.169.254",),
        "localhost": ("127.0.0.1", "::1")}

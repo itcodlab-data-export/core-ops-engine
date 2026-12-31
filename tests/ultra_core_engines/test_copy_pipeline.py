@@ -7,7 +7,7 @@ from core_os.copy_engine import pipeline_linter as pl
 from core_os.copy_engine.offer_mapper import MICRO_OFFERS, SIGNAL_PRIORITY, load_peer_proof, pick_offer
 from core_os.copy_engine.pipeline_linter import Footer, RenderBlocked, clean_field, guard_findings, render_email
 
-FOOTER = Footer("Asha Rao", "IT Code Lab", "1 Example Street, Example City 000000")
+FOOTER = Footer("Asha Rao", "Core Ops", "1 Example Street, Example City 000000")
 BODY = ("{greeting} I was looking at {company} this week and noticed that {fact}. That usually costs a few "
         "enquiries a month without anyone noticing, because people simply leave. I put together {offer}. "
         "It is free and takes two minutes to read. Would it be useful if I sent it over to you this week?")
@@ -23,7 +23,7 @@ def test_happy_path_renders_with_footer():
     mail = render_email("Quick question {company}", BODY, {**FIELDS, "company": "Bakery"}, FOOTER)
     assert mail.subject == "Quick question Bakery"
     assert "Example Bakery" not in mail.subject and "{" not in mail.text
-    assert mail.footer.startswith("Asha Rao, IT Code Lab, 1 Example Street")
+    assert mail.footer.startswith("Asha Rao, Core Ops, 1 Example Street")
     assert "no thanks" in mail.footer and mail.text.endswith(mail.footer)
 
 
@@ -95,7 +95,7 @@ def test_clean_subject_and_body_pass():
     assert guard_findings("Quick question", ok_body(60)) == []
 
 
-@pytest.mark.parametrize("footer", [Footer("", "IT Code Lab", "1 Example Street"), Footer("A", " ", "x"),
+@pytest.mark.parametrize("footer", [Footer("", "Core Ops", "1 Example Street"), Footer("A", " ", "x"),
                                     Footer("A", "B", "")])
 def test_footer_needs_sender_company_and_postal_address(footer):
     with pytest.raises(RenderBlocked) as exc:

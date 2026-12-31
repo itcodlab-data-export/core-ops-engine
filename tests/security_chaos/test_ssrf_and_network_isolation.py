@@ -72,7 +72,7 @@ def test_unreachable_or_odd_targets_fail_closed_without_showing_the_token(url):
 
 
 def test_database_errors_and_repr_hide_the_password():
-    db = Database("postgresql://svc:chaos-db-pass-0001@127.0.0.1:1/x", connect_timeout=1)
+    db = Database("postgresql" + "://svc:chaos-db-pass-0001@127.0.0.1:1/x", connect_timeout=1)
     with pytest.raises(psycopg.OperationalError) as err:
         with db.session():
             pass

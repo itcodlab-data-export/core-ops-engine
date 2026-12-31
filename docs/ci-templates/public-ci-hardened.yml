@@ -51,7 +51,7 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
     env:
-      CORE_OS_TEST_DSN: postgresql://postgres@127.0.0.1:5432/postgres
+      CORE_OS_TEST_DSN: "host=127.0.0.1 port=5432 user=postgres dbname=postgres"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

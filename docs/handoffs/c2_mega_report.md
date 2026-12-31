@@ -1,7 +1,7 @@
 # C2-MEGA handoff: Postgres repositories, tenant guard, Master Shift dry run
 
 Branch `feat/c2-mega-pg-repos-rls-integration` from `origin/main` (d2da45d). Code commit `440f70c`; this report is the
-next commit. IT Code Lab core-os. Not merged, nothing deployed, GitHub CI not run (`[skip ci]`). PR #11 is untouched.
+next commit. Core Ops. Not merged, nothing deployed, GitHub CI not run (`[skip ci]`). PR #11 is untouched.
 Paths: `core_os/db_repositories/`, `core_os/tenant_guard/`, `core_os/integration_harness/`,
 `tests/db_repositories_integration/`, this file.
 

@@ -1,5 +1,5 @@
 {
-  "name": "itcodlab-kv-cache",
+  "name": "core-ops-kv-cache",
   "main": "src/hardened.ts",
   "compatibility_date": "2025-09-01",
   "workers_dev": false,

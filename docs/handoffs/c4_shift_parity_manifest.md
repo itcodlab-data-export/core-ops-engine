@@ -1,6 +1,6 @@
 # Master Shift parity manifest
 
-Owner: IT Code Lab. This is the working list for the Master Shift: what to clean, who owns what, what to change in the
+Owner: Core Ops. This is the working list for the Master Shift: what to clean, who owns what, what to change in the
 two network files, and the order of going live. `python -m core_os.shift_parity_guard` checks hygiene, feeds and network
 files on a merged tree. Exact replacement texts are in `core_os/shift_parity_guard/hygiene_ledger.py` (`edits`).
 

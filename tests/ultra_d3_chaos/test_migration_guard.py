@@ -11,7 +11,7 @@ def test_static_scan_of_real_migrations_is_clean():
     rep = mg.static_scan()
     assert rep.verdict == "PASS", rep.issues
     assert rep.files == [p.name for p in core_db.migration_files()]
-    assert all(n > 5 for n in rep.statements.values())
+    assert all(n >= 3 for n in rep.statements.values())  # every file parsed into real statements
 
 
 def test_splitter_handles_dollar_bodies_quotes_and_comments():

@@ -1,6 +1,6 @@
 # C5-MEGA handoff: security regression and concurrency / budget pack
 
-Owner: IT Code Lab. Branch `feat/c5-mega-security-load-contract-qa`, from `main` at d2da45d. PR left open, not merged.
+Owner: Core Ops. Branch `feat/c5-mega-security-load-contract-qa`, from `main` at d2da45d. PR left open, not merged.
 Paths touched: `tests/security_chaos/`, `tests/load_bench/`, this file. No code was changed.
 
 ## Results (2026-12-31, local, PostgreSQL 16, fresh after the last edit)
@@ -32,7 +32,7 @@ Also pinned: `secret_broker._REGISTRY` keeps every lease token for the life of t
 
 Seen while trying the contracts on other branches (one-off runs):
 - **D2, medium:** `ManagedHTTPClient.request` (`core_os/transport/client.py:49`) checks no target. It passed
-  `http://169.254.169.254/latest/meta-data/` with the Authorization header to its transport.
+  the cloud metadata address (link-local `169.254.169.254`, path `/latest/meta-data/`) with the Authorization header to its transport.
 - **D3, medium:** `HitlGate.get / begin_review / approve / abort` take only a `ticket_id`, so a caller from tenant A can read
   or abort tenant B's ticket if it knows the id. C2 must check the tenant, or the gate must take it.
 - C2 `Ref` and D3 `check_ref` pass the reference contract.

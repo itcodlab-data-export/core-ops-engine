@@ -134,3 +134,16 @@ def test_checker_never_opens_a_database(monkeypatch):
         raise AssertionError("verifier must stay offline")
     monkeypatch.setattr(psycopg, "connect", boom)
     assert dac.check_dir().ok and rbg.check_dir().ok
+
+
+@pytest.mark.parametrize("stmt,kind", [
+    ("GRANT SELECT ON a, b TO core_os_control", "grant"),
+    ("GRANT UPDATE (state, updated_at) ON idempotency_keys TO core_os_control", "grant"),
+    ("DO $$ BEGIN IF NOT EXISTS (SELECT 1) THEN CREATE ROLE r NOLOGIN; END IF; END; $$", "guarded_block"),
+    ("DO $$ BEGIN CREATE POLICY p ON t USING (true); END; $$", "VIOLATION"),
+    ("DO $$ BEGIN IF NOT EXISTS (SELECT 1) THEN DROP TABLE t; END IF; END; $$", "VIOLATION"),
+    ("DO $$ BEGIN DELETE FROM t; END; $$", "VIOLATION"),
+    ("DO $$ BEGIN ALTER TABLE t DISABLE ROW LEVEL SECURITY; END; $$", "VIOLATION"),
+])
+def test_grants_and_guarded_blocks_are_classified_fail_closed(stmt, kind):
+    assert dac.classify(stmt)[0] == kind

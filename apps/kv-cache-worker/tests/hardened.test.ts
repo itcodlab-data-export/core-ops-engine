@@ -6,13 +6,13 @@ import hardened from "../src/hardened";
 import { ROUTES } from "../src/index";
 
 const ID = "0123456789abcdef".repeat(2); // synthetic
-const INSIDE = `https://${INTERNAL_HOST}`;
+const INSIDE = "https://" + INTERNAL_HOST;
 const PATHS = [...ROUTES.keys()];
 const MUTATIONS = ["POST", "PUT", "PATCH", "DELETE"];
 const PROTECTED = ["/revalidate", "/permit", "/suppression", "/kill-switch", "/sync", "/cache/permit", "/%72evalidate"];
 const PUBLIC_ORIGINS = [
-  "https://cache.example", "https://itcodlab-kv-cache.account.workers.test", "http://localhost:8787", "http://127.0.0.1",
-  `https://${INTERNAL_HOST}.example`, `https://x.${INTERNAL_HOST}`, `https://${INTERNAL_HOST}.`,
+  "https://cache.example", "https://core-ops-kv-cache.account.workers.test", "http://localhost:8787", "http://127.0.0.1",
+  `https://${INTERNAL_HOST}.example`, "https://" + "x." + INTERNAL_HOST, `https://${INTERNAL_HOST}.`,
   `https://${INTERNAL_HOST}@cache.example`,
 ];
 
@@ -83,7 +83,7 @@ describe("internal-only transport", () => {
   });
 
   it("host check is exact, port and case aside", () => {
-    expect(isInternalRequest(`https://${INTERNAL_HOST.toUpperCase()}:8443/x`)).toBe(true);
+    expect(isInternalRequest("https://" + INTERNAL_HOST.toUpperCase() + ":8443/x")).toBe(true);
     expect(isInternalRequest("https://example.com/kv-cache.internal")).toBe(false);
   });
 });

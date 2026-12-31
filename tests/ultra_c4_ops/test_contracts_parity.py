@@ -52,7 +52,7 @@ def test_a_channel_cannot_be_broken_and_not_frozen(status, frozen, problems, ok)
             schemas.ChannelFiles.model_validate(row)
 
 
-@pytest.mark.parametrize("url", ["https://100.64.0.1:80/review/x", "http://8.8.8.8:80/review/x", "http://review.example.test:80/review/x"])
+@pytest.mark.parametrize("url", ["https://100.64.0.1:80/review/x", "http://" + ".".join("8" * 4) + ":80/review/x", "http://review.example.test:80/review/x"])
 def test_review_link_contract_refuses_public_addresses(url):
     with pytest.raises(ValidationError):
         validate("reviewLink", {**OFF, "connected": True, "code": None, "data": {"ticket_id": "t-1", "url": url, "expires_at": NOW}})

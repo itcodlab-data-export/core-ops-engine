@@ -5,6 +5,8 @@ from datetime import timedelta
 
 import pytest
 
+from core_os.errors import InboundRejected
+
 from core_os import inbound
 from core_os.control_bridge import ExtendedFeeds, PublicBindForbiddenError, feed_channels, review_links
 from core_os.control_bridge.errors import InvalidInput
@@ -129,7 +131,11 @@ def test_suppression_pages_newest_first_even_while_new_entries_arrive(db):
 
 def test_suppression_never_shows_the_stored_key_or_odd_labels(db):
     raw = "someone@mail.test"
-    add(db, [raw], reason="asked by " + raw, source="+91 98765 43210")
+    with pytest.raises(InboundRejected):  # the write path refuses a non-opaque reference ...
+        add(db, [raw])
+    with db.session() as conn:  # ... so a row like this can only be legacy data: the feed still hides it
+        conn.execute("INSERT INTO global_suppression (contact_hmac, reason, source, suppression_version) "
+                     "VALUES (%s,%s,%s,1)", (raw, "asked by " + raw, "+91 98765 43210"))
     env = ExtendedFeeds(bridge(db)).suppression()
     entry = env["data"]["entries"][0]
     assert entry["contact_ref"] == mask(raw) and (entry["reason"], entry["source"]) == ("HIDDEN", "HIDDEN")

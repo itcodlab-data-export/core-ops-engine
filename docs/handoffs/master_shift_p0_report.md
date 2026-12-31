@@ -1,6 +1,6 @@
 # Master Shift P0 handoff: EAC lock, boundary guards, gate filter
 
-Owner: IT Code Lab. Branch `feat/master-shift-p0-eac-c2-c4-hardening`, from `main` at d2da45d. PR left open, not merged.
+Owner: Core Ops. Branch `feat/master-shift-p0-eac-c2-c4-hardening`, from `main` at d2da45d. PR left open, not merged.
 The first commit imports files that are not on `main` yet, unchanged: C4 `apps/dashboard` (6d6c7a2), C2 `api/models/base.py`
 (3a07930), C5 `tests/security_chaos` (dfaf529). The second commit holds the fixes, so review that one.
 

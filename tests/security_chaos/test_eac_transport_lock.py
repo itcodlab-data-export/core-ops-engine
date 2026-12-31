@@ -76,7 +76,7 @@ def server(reply: Reply) -> Iterator[tuple[str, list]]:
 @pytest.mark.parametrize("url", [u for u in payloads.BLOCKED_URLS if "rebind" not in u] + [
     "http://10.0.0.1:8787", "http://169.254.169.254", "http://localhost:8787", "http://127.0.0.1.nip.example/", "http://0.0.0.0:1",
     "https://intranet/", "https://eac.internal/", "https://eac.local/", "https://eac.example.com/?next=1", "https://eac.example.com/#x",
-    "https://eac.example.com:0/", "https://eac.example.com:99999/", "https://eac.exa\tmple.com/", "https://eac.example.com\\@evil.example/",
+    "https://eac.example.com:0/", "https://eac.example.com:99999/", "https" + "://eac.exa\tmple.com/", "https://eac.example.com\\@evil.example/",
     " https://eac.example.com", "https://[64:ff9b::a9fe:a9fe]/", "https://\u0435ac.example.com/"])
 def test_unsafe_targets_are_refused_even_when_allowlisted(url):
     with pytest.raises(EACUnavailable):

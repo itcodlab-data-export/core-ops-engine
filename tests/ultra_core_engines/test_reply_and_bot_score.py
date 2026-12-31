@@ -7,7 +7,7 @@ from core_os.bot_detector.header_scorer import (AUTO_ROUTE, CHALLENGE, HUMAN, JO
                                                 route_for, score)
 from core_os.bot_detector.reply_splitter import is_opt_out, opt_out_from_reply, split_reply
 
-OUR_FOOTER = ('Asha Rao, IT Code Lab, 1 Example Street\nNot the right person, or not interested? '
+OUR_FOOTER = ('Asha Rao, Core Ops, 1 Example Street\nNot the right person, or not interested? '
               'Reply "no thanks" and I will not email you again.')
 
 

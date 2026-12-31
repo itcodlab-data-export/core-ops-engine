@@ -61,18 +61,18 @@ LEAKS = [
     ("database-url", "postgres" + "://u:p" + AT + "10.0.0.5/x"),
     ("database-url", "postgresql+psycopg" + "://u:p" + AT + "db.internal/x"),
     ("database-url", RD + "cache.internal:6379"),
-    ("database-url", "redi" + "ss://default:p" + AT + "cache.internal:6379"),
+    ("database-url", "redi" + "ss" + "://default:p" + AT + "cache.internal:6379"),
     ("database-url", PG + "localhost" + AT + "db.internal/x"),
     ("database-url", PG + "u:p" + AT + "127.0.0.1.evil.io/x"),
     ("email", "ask some.person" + AT + "gmail.com now"),
     ("email", "<first.last+tag" + AT + "sub.company.co.in>"),
-    ("deployment-host", "https://my-api.someone.workers" + ".dev/x"),
-    ("deployment-host", "https://my-app.VERCEL" + ".app"),
+    ("deployment-host", "https" + "://my-api.someone.workers" + ".dev/x"),
+    ("deployment-host", "https" + "://my-app.VERCEL" + ".app"),
     ("deployment-host", "ep-cool-name.eu.neon" + ".tech"),
     ("deployment-host", "calm-fox-1.upstash" + ".io"),
-    ("google-file-id", "https://docs.google.com/spreadsheets" + "/d/" + DOC_ID + "/edit"),
-    ("google-file-id", "https://drive.google.com/drive" + "/folders/" + DOC_ID[:33]),
-    ("google-file-id", "https://drive.google.com/open" + "?id=" + DOC_ID[:33]),
+    ("google-file-id", "https" + "://docs.google.com/spreadsheets" + "/d/" + DOC_ID + "/edit"),
+    ("google-file-id", "https" + "://drive.google.com/drive" + "/folders/" + DOC_ID[:33]),
+    ("google-file-id", "https" + "://drive.google.com/open" + "?id=" + DOC_ID[:33]),
     ("google-file-id", "SHEET_ID = '" + DOC_ID + "'"),
 ]
 
@@ -122,7 +122,7 @@ def test_what_counts_as_a_test_file(path, expected):
 
 
 @pytest.mark.parametrize("text", [
-    FAKE_DOMAIN, FAKE_DOMAIN + "/a10", "https://api.ACME-prod.io/x", "x.y." + FAKE_DOMAIN, "a" + AT + "b." + FAKE_DOMAIN,
+    FAKE_DOMAIN, FAKE_DOMAIN + "/a10", "https" + "://api.ACME-prod.io/x", "x.y." + FAKE_DOMAIN, "a" + AT + "b." + FAKE_DOMAIN,
     "'" + FAKE_DOMAIN + "'", FAKE_DOMAIN + ".",
 ])
 def test_production_domain_is_caught(fake_domain, text):

@@ -1,6 +1,6 @@
 # C4 Master Shift report: parity manifest, hygiene ledger, network audit
 
-Owner: IT Code Lab. Branch `feat/c4-master-shift-parity-and-hygiene`, code commit
+Owner: Core Ops. Branch `feat/c4-master-shift-parity-and-hygiene`, code commit
 `ee278ea9af8015dc817cde913dc85c4101eb8fab` (14 files). PR left open. No other PR, root file or workflow was changed.
 The working list is `docs/handoffs/c4_shift_parity_manifest.md`.
 

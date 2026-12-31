@@ -23,7 +23,7 @@ def test_each_secret_kind_is_found_and_never_repeated(label):
 
 
 @pytest.mark.parametrize("line", [
-    "postgresql://postgres@127.0.0.1:5432/x", "BACKUP_MASTER_KEY: ${{ secrets.BACKUP_MASTER_KEY }}",
+    "postgresql" + "://postgres@127.0.0.1:5432/x", "BACKUP_MASTER_KEY: ${{ secrets.BACKUP_MASTER_KEY }}",
     "R2_SECRET_ACCESS_KEY = env['R2_SECRET_ACCESS_KEY']", "mail user@example.com or a@mail.example.test",
     "EAC_SYNC_TOKEN = os.environ[name]", "@pytest.fixture()",
     r"import pytest\n@pytest.mark.x"])

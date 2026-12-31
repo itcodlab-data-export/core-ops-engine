@@ -1,6 +1,6 @@
 # D3-WAVE-2 report: epoch forensics, telemetry integrity guard, migration drift suite
 
-Owner: IT Code Lab. Branch `feat/d3-wave2-soak-replay-forensics`, cut from `origin/main` (Shield Pipeline, PR #3).
+Owner: Core Ops. Branch `feat/d3-wave2-soak-replay-forensics`, cut from `origin/main` (Shield Pipeline, PR #3).
 PR #5, PR #18 and PR #25 are untouched; nothing is imported from their branches.
 Commit SHA: see the PR head (a report cannot hold its own commit SHA).
 

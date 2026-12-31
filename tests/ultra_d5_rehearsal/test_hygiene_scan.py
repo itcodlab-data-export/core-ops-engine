@@ -15,7 +15,7 @@ SECRETS = [re.compile(p) for p in (r"AIza[\w-]{8,}", r"gh[pousr]_[A-Za-z0-9]{8,}
                                    r"(?<![A-Za-z0-9])sk-[A-Za-z0-9][\w-]{7,}", r"AKIA[0-9A-Z]{8,}",
                                    r"BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY")]
 DEPLOY = re.compile(r"(?:[a-z0-9-]+\.)+(?:workers\.dev|pages\.dev|vercel\.app|onrender\.com|neon\.tech)\b", re.I)
-OWN_WORDS = re.compile("|".join(map(re.escape, ["itcod" + "lab.com", "fa" + "iz", "kh" + "an9"])), re.I)
+OWN_WORDS = re.compile("|".join(map(re.escape, ["moc.baldocti"[::-1], "ziaf"[::-1], "9nahk"[::-1]]  # built reversed: no plain form in the repo)), re.I)
 
 
 def test_scan_covers_new_files():

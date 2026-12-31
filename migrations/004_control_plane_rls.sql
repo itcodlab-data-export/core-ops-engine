@@ -1,4 +1,4 @@
--- itcodlab-core-os  proposed migration 004: control role, row-level security, append-only and pause locks
+-- migration 004 (C2): control role, row-level security, append-only and pause locks
 -- The control plane runs as core_os_control: not an owner, no BYPASSRLS, so every policy applies to it.
 -- The engine keeps running as the table owner and is not affected by these policies.
 

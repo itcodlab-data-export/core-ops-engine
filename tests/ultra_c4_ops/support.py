@@ -12,14 +12,7 @@ CLEAR = PauseFacts(True, True, False, False, False, "k1.p0")
 HASHES = [f"{n:064x}" for n in range(1, 10)]
 REVIEW_TOKEN = "review-token-for-tests-only"
 
-# The columns of the control plane migration (003) that the pause source reads.
-CONTROL_TABLES = """
-CREATE TABLE tenant_branches (branch TEXT PRIMARY KEY, tenant_id TEXT NOT NULL);
-CREATE TABLE control_kill_switch (id SMALLINT PRIMARY KEY CHECK (id = 1), engaged BOOLEAN NOT NULL, version BIGINT NOT NULL DEFAULT 1);
-CREATE TABLE control_channel_state (tenant_id TEXT NOT NULL, channel TEXT NOT NULL, paused BOOLEAN NOT NULL,
-    version BIGINT NOT NULL DEFAULT 1, PRIMARY KEY (tenant_id, channel));
-CREATE TABLE control_provider_checks (check_id BIGSERIAL PRIMARY KEY, job_id TEXT NOT NULL, result TEXT NOT NULL);
-"""
+# The control plane tables come from migrations/003_control_plane.sql (applied to every test database).
 
 
 def ago(**kw) -> datetime:
@@ -38,7 +31,6 @@ def claim(db, n: int):
 
 def ready(db, n: int = 1, **options):
     """Control tables with everything switched to "go", and one claimed job."""
-    sql(db, CONTROL_TABLES)
     sql(db, "INSERT INTO control_kill_switch (id, engaged) VALUES (1, FALSE)")
     sql(db, "INSERT INTO tenant_branches VALUES ('mail-b1', 'tenant-1')")
     helpers.make_job(db, n, **options)

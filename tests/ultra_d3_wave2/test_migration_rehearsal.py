@@ -19,8 +19,9 @@ POINTS = rehearsal.failure_points()
 
 def test_failure_point_count_covers_every_statement():
     files = rehearsal.statements_by_file()
-    assert [n for n, _ in files] == ["001_core_os_schema", "002_shield"]
-    assert len(POINTS) == sum(len(s) for _, s in files) == 41
+    assert [n for n, _ in files] == ["001_core_os_schema", "002_shield", "003_control_plane", "004_control_plane_rls",
+                                     "005_wave2_security"]
+    assert len(POINTS) == sum(len(s) for _, s in files) == 82
 
 
 def test_empty_database_snapshot_is_empty(empty_db):
@@ -52,7 +53,9 @@ def test_transactional_failure_leaves_no_orphans(empty_db, name, k):
 @pytest.mark.parametrize("name,k", POINTS, ids=[f"{n[:3]}-{k}" for n, k in POINTS])
 def test_autocommit_failure_is_detected_then_healed(empty_db, db, name, k):
     partial, healed = rehearsal.autocommit_failure(empty_db, name, k, rehearsal.canonical(db))
-    assert partial.status == ("NO_DRIFT" if k == 0 else "ORPHANED_OBJECTS")
+    # 004's first statement only creates the cluster-wide role and grants: nothing in the schema is left behind.
+    only_cluster_objects = name.startswith("004_") and k == 1
+    assert partial.status == ("NO_DRIFT" if k == 0 or only_cluster_objects else "ORPHANED_OBJECTS")
     assert healed.status == "NO_DRIFT", healed.to_json()
 
 

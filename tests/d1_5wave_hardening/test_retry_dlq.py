@@ -15,7 +15,7 @@ from core_os.hardening_gates.retry import RetryPolicy, backoff_delay, retry_call
 from core_os.spam_linter.footer_builder import FooterParts
 from core_os.spam_linter.violations import LintBlocked, LintReport
 
-FOOTER = ('Asha Rao, IT Code Lab\n1 Example Street, Example City 000000\n'
+FOOTER = ('Asha Rao, Core Ops\n1 Example Street, Example City 000000\n'
           'Not the right person, or not interested? Reply "no thanks" and I will not email you again.')
 
 
@@ -102,7 +102,7 @@ def test_guarded_copy_lint_ok_and_refused():
 
 def test_guarded_footer():
     r, q, _ = runner()
-    good = r.footer("f1", FooterParts("Asha Rao", "IT Code Lab", "1 Example Street, Example City 000000"))
+    good = r.footer("f1", FooterParts("Asha Rao", "Core Ops", "1 Example Street, Example City 000000"))
     bad = r.footer("f2", FooterParts("Asha Rao", "None", "1 Example Street, Example City 000000"))
     assert good.status == OK and good.value.endswith("again.") and bad.status == REFUSED and len(q) == 0
 
@@ -133,7 +133,7 @@ def test_unknown_engine_refused():
 
 
 def test_redacted_error_caps_and_scrubs():
-    code, text = redacted_error(RuntimeError("dsn postgresql://u:" + "pw123456" + "@db/x " + "y" * 500))
+    code, text = redacted_error(RuntimeError("dsn postgresql" + "://u:" + "pw123456" + "@db/x " + "y" * 500))
     assert code == "RuntimeError" and "pw123456" not in text and len(text) <= 160
 
 
