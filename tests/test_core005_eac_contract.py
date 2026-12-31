@@ -51,7 +51,7 @@ def test_in_memory_faults_raise(fault):
 
 
 def test_http_client_unreachable_raises_and_hides_tokens():
-    c = HttpEACClient("http://127.0.0.1:9", "sync-token-xyz", "reval-token-xyz", timeout_s=0.5)
+    c = HttpEACClient("http://127.0.0.1:9", "sync-token-xyz", "reval-token-xyz", timeout_s=0.5, allow_loopback=True)
     assert "token-xyz" not in repr(c)
     with pytest.raises(EACUnavailable):
         c.revalidate({"job_id": "j"})
@@ -82,10 +82,19 @@ def test_http_client_against_local_server():
     t.start()
     try:
         url = f"http://127.0.0.1:{srv.server_port}"
-        good = HttpEACClient(url, "good", "good")
+        good = HttpEACClient(url, "good", "good", allow_loopback=True)
         good.sync({"watermark_ms": 1, "suppression_version": 0})
         assert verdict_of(good.revalidate({"job_id": "j1"})) == ("ALLOW", "OK")
         with pytest.raises(EACUnavailable):
-            HttpEACClient(url, "bad", "bad").revalidate({"job_id": "j1"})
+            HttpEACClient(url, "bad", "bad", allow_loopback=True).revalidate({"job_id": "j1"})
     finally:
         srv.shutdown()
+
+
+def test_loopback_needs_an_explicit_local_test_opt_in(monkeypatch):
+    monkeypatch.delenv("EAC_ALLOW_LOOPBACK_TEST", raising=False)
+    for opt in (None, False, "yes", 1):
+        with pytest.raises(EACUnavailable):
+            HttpEACClient("http://127.0.0.1:9", "sync-token-xyz", "reval-token-xyz", allow_loopback=opt)
+    monkeypatch.setenv("EAC_ALLOW_LOOPBACK_TEST", "1")
+    HttpEACClient("http://127.0.0.1:9", "sync-token-xyz", "reval-token-xyz")

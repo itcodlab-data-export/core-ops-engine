@@ -24,7 +24,7 @@ SYNC_TOKEN = "chaos-sync-token-0001"
 
 
 def client(base: str) -> HttpEACClient:
-    return HttpEACClient(base, SYNC_TOKEN, TOKEN, timeout_s=2)
+    return HttpEACClient(base, SYNC_TOKEN, TOKEN, timeout_s=2, allow_loopback=base.startswith("http://127.0.0.1"))
 
 
 # The only files that may open a connection: exactly the reviewed R12 import exceptions (tools/check_pr_rules.py).

@@ -9,8 +9,6 @@ and callers turn that into HOLD (fail closed).
 """
 from __future__ import annotations
 
-import hashlib
-import hmac
 import ipaddress
 import json
 import os
@@ -24,6 +22,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping, Protocol
 
+from . import eac_attest
 from .errors import EACUnavailable
 from .secret_broker import _register as register_secret
 
@@ -140,6 +139,7 @@ class EACConfigError(EACUnavailable):
 
 
 MAX_ANSWER_BYTES = 65_536
+_ATTEST_HEADERS = ("x-eac-kid", "x-eac-issued-at", "x-eac-expires-at", "x-eac-signature")
 MIN_ATTEST_KEY_LEN = 32
 _HOST = re.compile(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]")
 _LOCAL_NAMES = ("localhost", "local", "internal", "intranet", "lan", "home", "corp", "private", "arpa")
@@ -188,36 +188,52 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class HttpEACClient:
-    """Talks to apps/eac-worker. Tokens and the key are never logged or repr'd.
+    """Talks to apps/eac-worker. Tokens and keys are never logged or repr'd.
 
     A remote EAC is asked only when all of this holds, else every call raises EACUnavailable (= HOLD):
     - https to a public host, and its origin is listed exactly in `allowed_origins` (EAC_ALLOWED_ORIGINS, comma separated);
-    - the answer comes from that address itself: redirects are never followed;
-    - the answer carries `x-eac-signature`, an HMAC-SHA256 with `attest_key` (EAC_ATTEST_KEY, 32+ characters, not one of
-      the tokens) over "eac-attest-v1", path, request nonce, SHA-256 of the request body and the raw answer, joined by
-      newlines. So an ALLOW cannot be forged, replayed or moved to another request, even by someone who holds a token.
-    On 127.0.0.1 the allowlist is not needed, and answers are checked whenever a key is set.
+    - the answer comes from that address itself: redirects are never followed, proxies from the environment are not used;
+    - the answer carries an eac-attest-v2 signature (core_os/eac_attest.py) under a known key id: EAC_ATTEST_KID
+      (default "k1") with EAC_ATTEST_KEY (32+ characters, not one of the tokens), or `attest_keys` {kid: key}.
+      Unsigned, tampered, expired, clock-skewed or unknown-kid answers are refused.
+    Plain http to 127.0.0.1 is refused too, unless `allow_loopback=True` (or EAC_ALLOW_LOOPBACK_TEST=1) opts in for
+    a Worker on this machine in a local test. There answers are checked whenever a key is set.
     """
 
     def __init__(self, base_url: str, sync_token: str, revalidate_token: str, timeout_s: float = 2.0, *,
-                 allowed_origins: Iterable[str] | None = None, attest_key: str | None = None) -> None:
+                 allowed_origins: Iterable[str] | None = None, attest_key: str | None = None,
+                 attest_keys: Mapping[str, str] | None = None, tenant_id: str | None = None,
+                 allow_loopback: bool | None = None, clock_ms: Callable[[], int] | None = None) -> None:
+        opt_in = os.environ.get("EAC_ALLOW_LOOPBACK_TEST") == "1" if allow_loopback is None else allow_loopback is True
         self._base, self._origin, self._loopback = _parse_base(base_url)
+        if self._loopback and not opt_in:
+            raise EACConfigError("plain http to 127.0.0.1 is for local tests only (allow_loopback)")
         for token in (sync_token, revalidate_token):
             if not isinstance(token, str) or not _VISIBLE.fullmatch(token):
                 raise EACConfigError("EAC token is empty or has characters that do not belong in a header")
-        key = os.environ.get("EAC_ATTEST_KEY", "") if attest_key is None else attest_key
-        if key and (len(key) < MIN_ATTEST_KEY_LEN or not _VISIBLE.fullmatch(key) or key in (sync_token, revalidate_token)):
-            raise EACConfigError(f"EAC_ATTEST_KEY needs {MIN_ATTEST_KEY_LEN}+ visible characters and must differ from the tokens")
+        if attest_keys is None:
+            key = os.environ.get("EAC_ATTEST_KEY", "") if attest_key is None else attest_key
+            attest_keys = {os.environ.get("EAC_ATTEST_KID", "k1"): key} if key else {}
+        for kid, key in attest_keys.items():
+            if not isinstance(kid, str) or not eac_attest.KID.fullmatch(kid):
+                raise EACConfigError("EAC_ATTEST_KID must be 1-32 letters, digits, '-' or '_'")
+            if (not isinstance(key, str) or len(key) < MIN_ATTEST_KEY_LEN or not _VISIBLE.fullmatch(key)
+                    or key in (sync_token, revalidate_token)):
+                raise EACConfigError(f"EAC_ATTEST_KEY needs {MIN_ATTEST_KEY_LEN}+ visible characters and must differ from the tokens")
+        tenant = os.environ.get("EAC_TENANT_ID", "default") if tenant_id is None else tenant_id
+        if not isinstance(tenant, str) or not eac_attest.TENANT.fullmatch(tenant):
+            raise EACConfigError("EAC tenant id is malformed")
         listed = os.environ.get("EAC_ALLOWED_ORIGINS", "").split(",") if allowed_origins is None else allowed_origins
         self._trusted = self._loopback or any(self._is_origin(entry) for entry in listed)
-        self._sync_token, self._revalidate_token, self._attest_key = sync_token, revalidate_token, key
+        self._sync_token, self._revalidate_token = sync_token, revalidate_token
+        self._keys, self._tenant = dict(attest_keys), tenant
+        self._clock_ms = clock_ms or (lambda: time.time_ns() // 1_000_000)
         self._timeout = timeout_s
-        for secret in (sync_token, revalidate_token, key):
+        for secret in (sync_token, revalidate_token, *self._keys.values()):
             if len(secret) >= 16:
                 register_secret(secret)
-        # Never send a loopback call through a proxy from the environment.
-        proxies = [urllib.request.ProxyHandler({})] if self._loopback else []
-        self._opener = urllib.request.build_opener(_NoRedirect, *proxies)
+        # Never send a call through a proxy from the environment: the token would go to the proxy too.
+        self._opener = urllib.request.build_opener(_NoRedirect, urllib.request.ProxyHandler({}))
 
     def _is_origin(self, entry: str) -> bool:
         try:
@@ -229,14 +245,16 @@ class HttpEACClient:
     def __repr__(self) -> str:
         return f"HttpEACClient(base_url={self._base!r}, tokens=[REDACTED])"
 
-    def _exchange(self, req: urllib.request.Request) -> tuple[bytes, str] | str:
-        """(raw answer, signature), or why there is none. Never raises, so no exception can carry a header along."""
+    def _exchange(self, req: urllib.request.Request) -> tuple[bytes, dict[str, str]] | str:
+        """(raw answer, attestation headers), or why there is none. Never raises, so no exception carries a header."""
         try:
             with self._opener.open(req, timeout=self._timeout) as resp:
                 if resp.status != 200:
                     return f"HTTP {resp.status}"
                 raw = resp.read(MAX_ANSWER_BYTES + 1)
-                return (raw, resp.headers.get("x-eac-signature") or "") if len(raw) <= MAX_ANSWER_BYTES else "answer too large"
+                if len(raw) > MAX_ANSWER_BYTES:
+                    return "answer too large"
+                return raw, {k: resp.headers.get(k) or "" for k in _ATTEST_HEADERS}
         except urllib.error.HTTPError as exc:
             exc.close()
             return f"HTTP {exc.code}"
@@ -246,22 +264,24 @@ class HttpEACClient:
     def _post(self, path: str, token: str, body: Mapping[str, Any]) -> dict[str, Any]:
         if not self._trusted:
             raise EACConfigError("EAC origin is not listed in EAC_ALLOWED_ORIGINS")
-        if not self._attest_key and not self._loopback:
+        if not self._keys and not self._loopback:
             raise EACConfigError("EAC_ATTEST_KEY is not configured")
         sent, nonce = json.dumps(body).encode(), secrets.token_hex(16)
         got = self._exchange(urllib.request.Request(self._base + path, data=sent, method="POST", headers={
-            "content-type": "application/json", "authorization": f"Bearer {token}", "x-eac-nonce": nonce}))
+            "content-type": "application/json", "authorization": f"Bearer {token}", "x-eac-nonce": nonce,
+            "x-eac-tenant": self._tenant}))
         if isinstance(got, str):
             raise EACUnavailable(got)
-        raw, signature = got
-        if self._attest_key:
-            signed = b"\n".join([b"eac-attest-v1", path.encode(), nonce.encode(), hashlib.sha256(sent).hexdigest().encode(), raw])
-            want = hmac.new(self._attest_key.encode(), signed, hashlib.sha256).hexdigest()
-            if not hmac.compare_digest(want.encode(), signature.encode("utf-8", "replace")):
-                raise EACUnavailable("answer is not signed by the EAC")
+        raw, headers = got
         data = _json_object(raw)
         if data is None:
             raise EACUnavailable("malformed answer")
+        if self._keys:
+            try:
+                eac_attest.verify(eac_attest.read_headers(headers), self._keys, path=path, nonce=nonce,
+                                  tenant=self._tenant, sent=sent, raw=raw, answer=data, now_ms=self._clock_ms())
+            except eac_attest.AttestError as exc:
+                raise EACUnavailable(str(exc)) from None
         return data
 
     def sync(self, payload: Mapping[str, Any]) -> None:

@@ -1,6 +1,7 @@
 // EAC Worker + SQLite-backed Durable Object (Workers Free plan).
 // One global DO instance: single-threaded, strongly consistent T-1s permit checks.
-// Fail closed: missing secrets -> 503, bad auth -> 401, any error -> non-200 (caller HOLDs).
+// Fail closed: missing secrets or attest key -> 503, bad auth -> 401, any error -> non-200 (caller HOLDs).
+// Every 200 answer is signed (src/attest.ts, eac-attest-v2).
 import { DurableObject } from "cloudflare:workers";
 import {
   type Answer,
@@ -10,8 +11,9 @@ import {
   decide,
   validateSync,
 } from "./logic";
+import { type AttestEnv, attestReady, readAttestInput, signAnswer } from "./attest";
 
-export interface Env {
+export interface Env extends AttestEnv {
   EAC: DurableObjectNamespace<ExecutionAuthCoordinator>;
   EAC_SYNC_TOKEN?: string;
   EAC_REVALIDATE_TOKEN?: string;
@@ -129,17 +131,22 @@ export default {
     const expected = route === "/sync" ? env.EAC_SYNC_TOKEN : env.EAC_REVALIDATE_TOKEN;
     if (!expected || expected.length < 16) return json(503, { error: "not_configured" });
     if (!authorized(request, expected)) return json(401, { error: "unauthorized" });
+    if (!attestReady(env)) return json(503, { error: "not_configured" }); // never answer unsigned
+    const input = readAttestInput(request);
+    if ("error" in input) return json(400, { error: input.error });
+    const sent = await request.arrayBuffer();
     let body: unknown;
     try {
-      body = await request.json();
+      body = JSON.parse(new TextDecoder().decode(sent));
     } catch {
       return json(400, { error: "bad_json" });
     }
     const stub = env.EAC.get(env.EAC.idFromName("global"));
     try {
-      if (route === "/sync") return json(200, await stub.sync(body));
+      if (route === "/sync") return await signAnswer(env, route, input, sent, await stub.sync(body), Date.now());
       const lag = Number(env.MAX_LAG_MS ?? DEFAULT_MAX_LAG_MS);
-      return json(200, await stub.revalidate(body, Number.isFinite(lag) && lag > 0 ? lag : DEFAULT_MAX_LAG_MS));
+      const answer = await stub.revalidate(body, Number.isFinite(lag) && lag > 0 ? lag : DEFAULT_MAX_LAG_MS);
+      return await signAnswer(env, route, input, sent, answer, Date.now());
     } catch {
       return json(route === "/sync" ? 400 : 500, { error: "rejected" });
     }

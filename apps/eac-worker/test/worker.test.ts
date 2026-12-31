@@ -6,7 +6,8 @@ const SYNC = `Bearer ${env.EAC_SYNC_TOKEN}`;
 const REVAL = `Bearer ${env.EAC_REVALIDATE_TOKEN}`;
 
 async function post(path: string, body: unknown, auth: string | null = path === "/sync" ? SYNC : REVAL) {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = { "content-type": "application/json", "x-eac-nonce": "0".repeat(32),
+    "x-eac-tenant": "default" };
   if (auth) headers.authorization = auth;
   const res = await SELF.fetch(`https://eac.test${path}`, { method: "POST", headers, body: JSON.stringify(body) });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };

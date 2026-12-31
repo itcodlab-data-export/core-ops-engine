@@ -7,6 +7,7 @@ import http.server
 import json
 import logging
 import threading
+import time
 import traceback
 from contextlib import contextmanager
 from typing import Any, Callable, Iterator
@@ -28,17 +29,24 @@ ORIGIN = "https://eac.example.com"
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
-    for name in ("EAC_ALLOWED_ORIGINS", "EAC_ATTEST_KEY"):
+    for name in ("EAC_ALLOWED_ORIGINS", "EAC_ATTEST_KEY", "EAC_ATTEST_KID", "EAC_TENANT_ID", "EAC_ALLOW_LOOPBACK_TEST"):
         monkeypatch.delenv(name, raising=False)
 
 
 def client(base: str = ORIGIN, **kw: Any) -> HttpEACClient:
+    kw.setdefault("allow_loopback", base.startswith("http://127.0.0.1"))  # local test servers only
     return HttpEACClient(base, SYNC, REVAL, timeout_s=2, **kw)
 
 
-def signature(path: str, nonce: str, sent: bytes, answer: bytes, key: str = KEY) -> str:
-    """The wire format the Worker has to produce, written out independently of core_os.eac."""
-    msg = b"\n".join([b"eac-attest-v1", path.encode(), nonce.encode(), hashlib.sha256(sent).hexdigest().encode(), answer])
+def now_ms() -> int:
+    return time.time_ns() // 1_000_000
+
+
+def signature(path: str, nonce: str, sent: bytes, answer: bytes, key: str = KEY, *, kid: str = "k1",
+              tenant: str = "default", issued: int = 0, expires: int = 0, decision: str = "ALLOW") -> str:
+    """The wire format the Worker has to produce (eac-attest-v2), written out independently of core_os.eac."""
+    msg = "\n".join(["eac-attest-v2", kid, path, nonce, tenant, str(issued), str(expires), decision,
+                     hashlib.sha256(sent).hexdigest(), hashlib.sha256(answer).hexdigest()]).encode()
     return hmac.new(key.encode(), msg, hashlib.sha256).hexdigest()
 
 
@@ -154,9 +162,16 @@ def test_redirect_contract():
 # ---------------- attestation ----------------
 def signed(answer: bytes = ALLOW, **change: Any) -> Reply:
     def reply(path, headers, sent):
+        issued = change.get("issued", now_ms())
+        expires = change.get("expires", issued + 30_000)
+        kid = change.get("kid", "k1")
+        decision = change.get("decision", "SYNC_OK" if path == "/sync" else "ALLOW")
         sig = signature(change.get("path", path), change.get("nonce", headers.get("x-eac-nonce", "")),
-                        change.get("sent", sent), change.get("signed", answer), change.get("key", KEY))
-        return 200, {"x-eac-signature": change.get("sig", sig)}, answer
+                        change.get("sent", sent), change.get("signed", answer), change.get("key", KEY),
+                        kid=change.get("signed_kid", kid), tenant=change.get("tenant", headers.get("x-eac-tenant", "")),
+                        issued=change.get("signed_issued", issued), expires=expires, decision=decision)
+        return 200, {"x-eac-signature": change.get("sig", sig), "x-eac-kid": kid, "x-eac-issued-at": str(issued),
+                     "x-eac-expires-at": str(expires)}, answer
     return reply
 
 
@@ -171,7 +186,10 @@ def test_signed_answer_is_accepted_and_each_call_has_a_new_nonce():
 
 @pytest.mark.parametrize("change", [
     {"key": REVAL + "x" * 20}, {"key": REVAL}, {"nonce": "0" * 32}, {"path": "/sync"}, {"sent": b'{"job_id":"other"}'},
-    {"signed": b'{"verdict":"DENY","reason":"SUPPRESSED"}'}, {"sig": ""}, {"sig": "0" * 64}, {"sig": "\u00e9" * 64}])
+    {"signed": b'{"verdict":"DENY","reason":"SUPPRESSED"}'}, {"sig": ""}, {"sig": "0" * 64}, {"sig": "\u00e9" * 64},
+    {"kid": "k9"}, {"kid": ""}, {"kid": "../k1"}, {"signed_kid": "k2"}, {"tenant": "other"}, {"decision": "DENY"},
+    {"issued": now_ms() - 120_000}, {"issued": now_ms() + 120_000}, {"expires": now_ms() - 1},
+    {"expires": now_ms() + 3_600_000}, {"signed_issued": 1}, {"issued": "soon"}])
 def test_forged_replayed_or_altered_allow_is_refused(change):
     with server(signed(**change)) as (base, _):
         with pytest.raises(EACUnavailable):
@@ -228,3 +246,34 @@ def test_module_uses_no_default_opener():
     """urllib's module-level urlopen follows redirects; nothing in eac.py may call it."""
     import inspect
     assert "urlopen(" not in inspect.getsource(eac_mod)
+
+
+def test_signed_sync_ack_is_accepted_and_carries_the_tenant():
+    with server(signed(b'{"ok":true,"suppression_version":0,"watermark_ms":1}')) as (base, seen):
+        client(base, attest_key=KEY, tenant_id="tenant-a").sync({"watermark_ms": 1, "suppression_version": 0})
+    assert seen[0][1]["x-eac-tenant"] == "tenant-a"
+
+
+def test_answer_is_checked_against_the_local_clock():
+    with server(signed()) as (base, _):
+        late = client(base, attest_key=KEY, clock_ms=lambda: now_ms() + 31_000)
+        with pytest.raises(EACUnavailable, match="expired|skewed"):
+            late.revalidate({"job_id": "j"})
+
+
+def test_several_key_ids_can_be_trusted_during_a_key_change():
+    with server(signed(kid="k2", key=KEY + "-two")) as (base, _):
+        c = client(base, attest_keys={"k1": KEY, "k2": KEY + "-two"})
+        assert c.revalidate({"job_id": "j"})["verdict"] == "ALLOW"
+
+
+@pytest.mark.parametrize("kw", [{"attest_keys": {"bad kid!": KEY}}, {"attest_keys": {"k1": "short"}},
+                                {"tenant_id": "Bad Tenant"}, {"tenant_id": ""}])
+def test_bad_key_ids_keys_and_tenants_are_refused(kw):
+    with pytest.raises(EACUnavailable):
+        client(allowed_origins=[ORIGIN], **kw)
+
+
+def test_loopback_without_opt_in_is_refused():
+    with pytest.raises(EACUnavailable):
+        client("http://127.0.0.1:1", allow_loopback=False)
