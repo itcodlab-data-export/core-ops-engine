@@ -84,7 +84,8 @@ ALLOWED_HOST_SUFFIXES = (".example", ".invalid", ".test", ".localhost", ".exampl
 # SSRF test payloads must name private, reserved and local targets. Only non-routable hosts are tolerated,
 # and only in these files; a public or real host there still fails.
 PAYLOAD_FILES = ("tests/security_chaos/payloads.py", "tests/security_chaos/test_eac_transport_lock.py",
-                 "tests/ultra_c4_ops/test_contracts_parity.py")
+                 "tests/ultra_c4_ops/test_contracts_parity.py", "tests/control_bridge/test_ops_cli.py",
+                 "tests/transport_watchdog/test_transport_isolation.py")
 LOCAL_SUFFIXES = (".internal", ".local", ".localdomain")
 
 FORBIDDEN_DIRS = {"rulebooks", "lessons", "memory", "secrets", "dumps", "backups", "exports", ".wrangler"}

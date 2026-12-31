@@ -168,3 +168,13 @@ def test_report_is_deterministic_and_never_shows_a_value():
     assert first == second
     assert json.loads(first)["verdict"] == "NO_GO"
     assert hidden not in first and KV_ID not in first and KV_ID not in preflight(given()).to_json()
+
+
+def test_the_worker_package_blocks_npm_run_deploy():
+    import json as _json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "apps" / "kv-cache-worker"
+    script = _json.loads((root / "package.json").read_text(encoding="utf-8"))["scripts"]["deploy"]
+    assert script == "node scripts/deploy-blocked.mjs"
+    body = (root / "scripts" / "deploy-blocked.mjs").read_text(encoding="utf-8")
+    assert "process.exit(1)" in body and "wrangler deploy" not in body.split("console.error")[1]
