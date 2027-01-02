@@ -183,7 +183,7 @@ class Gate:
                                        state=types.SimpleNamespace(value="OPEN"), subject_ref="job-1", opened_at=0.0,
                                        deadline=900.0, reviewer=None)
         self.audit = types.SimpleNamespace(events=[types.SimpleNamespace(event=e, ticket_id="t-1") for e in ("OPENED", "STATE_CHANGED")])
-        self.get, self.error, self.pending = lambda i: ticket, error, ()
+        self.get, self.error, self.pending = lambda i, tenant_id=None: ticket, error, ()
 
     def sweep(self):
         return ()
@@ -200,7 +200,7 @@ class Gate:
 
 def test_hitl_adapter_lists_and_acts():
     gate = Gate()
-    port = w.HitlApprovals(gate)
+    port = w.HitlApprovals(gate, tenant_id="tenant-1")
     assert [(t.ticket_id, t.deadline - t.opened_at) for t in port.tickets()] == [("t-1", timedelta(minutes=15))]
     assert port.request_token("t-1", "control:admin") == "token" and port.abort("t-1", "control:admin", "why") is True
     gate.pending = ("t-1",)
@@ -211,7 +211,7 @@ def test_hitl_adapter_lists_and_acts():
                                        ("TicketExpiredError", Expired), ("InvalidTransitionError", Conflict), ("OSError2", BridgeError)])
 def test_hitl_errors_become_codes(name, kind):
     with pytest.raises(kind) as exc:
-        w.HitlApprovals(Gate(name)).approve("t-1", "x", "control:admin")
+        w.HitlApprovals(Gate(name), tenant_id="tenant-1").approve("t-1", "x", "control:admin")
     assert "secret" not in str(exc.value)
 
 
