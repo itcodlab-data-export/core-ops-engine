@@ -8,12 +8,14 @@ the target must pass the CLI's own URL rule again here, and transport errors nev
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.request
 from typing import Any, Mapping
 
 TIMEOUT_S = 15.0
 MAX_BYTES = 4 * 1024 * 1024
+_PATH = re.compile(r"/(?!/)[\x21-\x7e]*")
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -26,11 +28,9 @@ class WireError(Exception):
 
 
 class HttpWire:
-    def __init__(self, url: str, token: str) -> None:
-        from .wire import _URL, CliError, _private  # same URL rule as the CLI: https, or http on loopback / tailnet
-        match = _URL.fullmatch(url) if isinstance(url, str) else None
-        if match is None or (match.group(1) == "http" and not _private(match.group(2))):
-            raise CliError("CONTROL_API_URL_INVALID", 3)
+    def __init__(self, url: str, token: str, *, allow_private: bool = False) -> None:
+        from .wire import check_url  # same URL rule as the CLI
+        check_url(url, allow_private)
         self._url, self._token = url.rstrip("/"), token
         # ProxyHandler({}) = trust_env off: an HTTP(S)_PROXY on the machine never sees the bearer token.
         self._open = urllib.request.build_opener(_NoRedirect(), urllib.request.ProxyHandler({})).open
@@ -39,6 +39,8 @@ class HttpWire:
         return "HttpWire([REDACTED])"
 
     def request(self, method: str, path: str, body: Mapping[str, Any] | None) -> tuple[int, Any]:
+        if not isinstance(path, str) or not _PATH.fullmatch(path):
+            raise WireError("request path refused")  # "@other.host/" would move the token to another host
         headers = {"Accept": "application/json", "Authorization": f"Bearer {self._token}"}
         if body is not None:
             headers["Content-Type"] = "application/json"

@@ -7,10 +7,12 @@
 Deadlines run on a monotonic clock from registration. They are fixed run limits and have
 nothing to do with the 15 min HITL approval TTL: no approval can extend a run, and the hard
 deadline can never be set above 300 s. A flush hook that raises or hangs does not delay the
-hard stage. Children are captured before the parent is killed, so orphans are not lost.
+hard stage: it runs in its own thread and is given up after flush_limit_s. If the first look at a
+task comes after the hard deadline (the supervisor was suspended), the flush still runs first. Children are captured before the parent is killed, so orphans are not lost.
 """
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass, field
 from typing import Callable
@@ -20,6 +22,7 @@ from .process import ProcessHandle
 SOFT_DEADLINE_S = 270.0
 HARD_DEADLINE_S = 300.0
 MAX_HARD_DEADLINE_S = 300.0
+FLUSH_LIMIT_S = 10.0
 
 EXITED, SOFT_FLUSH, FLUSH_FAILED, HARD_KILL, ORPHAN_KILLED = (
     "EXITED", "SOFT_FLUSH", "FLUSH_FAILED", "HARD_KILL", "ORPHAN_KILLED")
@@ -65,12 +68,16 @@ def _tree(handle: ProcessHandle) -> list[ProcessHandle]:
 
 class TwoStageReaper:
     def __init__(self, clock: Callable[[], float] = time.monotonic,
-                 soft_s: float = SOFT_DEADLINE_S, hard_s: float = HARD_DEADLINE_S) -> None:
+                 soft_s: float = SOFT_DEADLINE_S, hard_s: float = HARD_DEADLINE_S,
+                 flush_limit_s: float = FLUSH_LIMIT_S) -> None:
         if not 0 < soft_s < hard_s <= MAX_HARD_DEADLINE_S:
             raise ValueError("deadlines must satisfy 0 < soft < hard <= 300 s")
+        if not 0 < flush_limit_s <= hard_s - soft_s:
+            raise ValueError("the flush limit must fit between the two deadlines")
         self._clock = clock
         self.soft_s = soft_s
         self.hard_s = hard_s
+        self.flush_limit_s = flush_limit_s
         self._tasks: dict[str, _Tracked] = {}
 
     def register(self, task_id: str, handle: ProcessHandle,
@@ -94,6 +101,9 @@ class TwoStageReaper:
                 events.append(ReapEvent(t.task_id, EXITED, t.handle.pid))
                 self._tasks.pop(t.task_id, None)
             elif elapsed >= self.hard_s:
+                if t.flush is not None and not t.flushed:
+                    t.flushed = True
+                    events.append(self._soft_flush(t))
                 self._hard_stop(t, events)
             elif elapsed >= self.soft_s and not t.flushed:
                 t.flushed = True
@@ -103,11 +113,18 @@ class TwoStageReaper:
     def _soft_flush(self, t: _Tracked) -> ReapEvent:
         if t.flush is None:
             return ReapEvent(t.task_id, SOFT_FLUSH, t.handle.pid)
-        try:
-            t.flush(t.task_id)
-        except Exception:
-            return ReapEvent(t.task_id, FLUSH_FAILED, t.handle.pid)
-        return ReapEvent(t.task_id, SOFT_FLUSH, t.handle.pid)
+        done: list[bool] = []
+
+        def run() -> None:
+            try:
+                t.flush(t.task_id)  # type: ignore[misc]
+                done.append(True)
+            except Exception:  # noqa: BLE001 - reported as FLUSH_FAILED
+                pass
+        worker = threading.Thread(target=run, daemon=True)
+        worker.start()
+        worker.join(self.flush_limit_s)
+        return ReapEvent(t.task_id, SOFT_FLUSH if done else FLUSH_FAILED, t.handle.pid)
 
     def _hard_stop(self, t: _Tracked, events: list[ReapEvent]) -> None:
         tree = _tree(t.handle)

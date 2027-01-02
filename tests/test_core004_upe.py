@@ -11,7 +11,7 @@ from core_os.inbound import suppress
 
 from .helpers import BRANCH_POLICY, GOOD_MESSAGE, TODAY, RecordingProvider, make_job, seed_lead
 
-PROV = {"eligibility_status": "ELIGIBLE", "source_name": "dir", "collected_at": "2026-12-01T00:00:00+00:00",
+PROV = {"eligibility_status": "ELIGIBLE", "source_name": "dir", "source_url": "ref-1", "collected_at": "2026-12-01T00:00:00+00:00",
         "lawful_basis": "legitimate_use", "notice_ref": "n1"}
 
 

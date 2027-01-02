@@ -33,6 +33,7 @@ VERDICTS = {"ALLOW", "DENY", "HOLD"}
 @dataclass
 class EACState:
     kill_switch: bool = False
+    kill_switch_version: int = 0
     watermark_ms: int | None = None
     suppression_version: int = 0
     suppressed: set[str] = field(default_factory=set)
@@ -69,11 +70,18 @@ def decide(state: EACState, req: Mapping[str, Any], now_ms: int,
 
 
 def apply_sync(state: EACState, payload: Mapping[str, Any]) -> None:
-    """Monotonic merge: version and watermark only move forward; suppression is add-only."""
+    """Monotonic merge: version and watermark only move forward; suppression is add-only.
+
+    The kill switch follows its own version, so an older push that arrives late changes nothing. Without a version
+    (a sender from before it existed) ON always applies, OFF only while no versioned value is known.
+    """
     wm = payload.get("watermark_ms")
     ver = payload.get("suppression_version")
     if not _is_int(wm) or not _is_int(ver):
         raise ValueError("watermark_ms and suppression_version must be integers")
+    switch_ver = payload.get("kill_switch_version", 0)
+    if not _is_int(switch_ver) or switch_ver < 0:
+        raise ValueError("kill_switch_version must be an integer >= 0")
     for h in payload.get("suppress", []):
         if not isinstance(h, str) or not h:
             raise ValueError("bad contact_hmac")
@@ -89,8 +97,10 @@ def apply_sync(state: EACState, payload: Mapping[str, Any]) -> None:
         cur = state.locks.get(rel["prospect_key"])
         if cur and cur["job_id"] == rel["job_id"]:
             del state.locks[rel["prospect_key"]]
-    if isinstance(payload.get("kill_switch"), bool):
-        state.kill_switch = payload["kill_switch"]
+    on = payload.get("kill_switch")
+    if isinstance(on, bool) and (switch_ver >= state.kill_switch_version or (on and switch_ver == 0)):
+        state.kill_switch = on
+        state.kill_switch_version = max(state.kill_switch_version, switch_ver)
     state.suppression_version = max(state.suppression_version, ver)
     state.watermark_ms = wm if state.watermark_ms is None else max(state.watermark_ms, wm)
 

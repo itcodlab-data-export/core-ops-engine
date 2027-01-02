@@ -64,7 +64,8 @@ Required = the component refuses to start or refuses every call without it. `<N>
 | `CONTROL_API_TOKEN_AUDITOR` | control API, contract doctor | optional | role absent; same rule |
 | `CONTROL_API_LOCKOUT_KEY` | control API | yes | no start `LOCKOUT_KEY_NOT_CONFIGURED` (32+ bytes) |
 | `CONTROL_API_TRUSTED_PROXIES` | control API | optional | X-Forwarded-For ignored, TCP peer counted |
-| `CONTROL_API_URL` | operator CLI | yes | exit 3 (https, or http only on loopback / tailnet) |
+| `CONTROL_API_URL` | operator CLI, live smoke | yes | exit 3 (https to a public host; loopback / tailnet only with the opt-in below) |
+| `CONTROL_API_ALLOW_PRIVATE` | operator CLI, live smoke | optional | only `1` counts; otherwise loopback and tailnet targets are refused |
 | `CONTROL_REVIEW_TOKEN` | operator CLI approve | for approve | approve refused |
 | `NEXT_PUBLIC_CONTROL_API_URL` | dashboard build | yes | dashboard cannot reach the API |
 | `EAC_WORKER_URL` | engine wiring, control API | yes (engine) | engine no start; API: no EAC client, sync shows not connected |
@@ -96,6 +97,7 @@ Required = the component refuses to start or refuses every call without it. `<N>
 | `ANALYTICS_<PART>` | analytics adapter (BASE_URL, TOKEN) | for that adapter | AdapterConfigError |
 | `MEDIA_ENGINE_<PART>` | media adapter (BASE_URL, TOKEN) | for that adapter | AdapterConfigError |
 | `SIGNAL_<PART>` | signal adapter (BASE_URL, TOKEN) | for that adapter | AdapterConfigError |
+| `DATABASE_URL` | `tools/live_smoke.py` only | for live smoke | smoke reports SANDBOX / INCOMPLETE; same value as `NEON_DSN` |
 | `CORE_OS_DSN` | backup + heartbeat cron jobs | yes (DR) | job stops; same value as `NEON_DSN` |
 | `R2_ACCOUNT_ID` | DR storage | R2 mode | mode selector falls back / refuses |
 | `R2_BUCKET` | DR storage, digest | R2 mode | same |

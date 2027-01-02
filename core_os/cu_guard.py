@@ -4,7 +4,7 @@ NORMAL     < 75 %  full claim batches
 THROTTLE  >= 75 %  claim batch halved
 SOFT_STOP >= 85 %  no new claims; inbound + reconciliation only
 HARD_STOP >= 95 %  everything HOLD (fail closed)
-Unknown / negative / NaN usage is treated as HARD_STOP.
+Unknown / negative / NaN usage, budget or batch size is treated as HARD_STOP.
 """
 from __future__ import annotations
 
@@ -26,10 +26,15 @@ class CUState:
     allow_inbound: bool
 
 
+def _usable(value: object) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
+
+
 def evaluate(used_cu_hours: float | None, batch_size: int,
              budget_cu_hours: float = NEON_FREE_CU_HOURS) -> CUState:
-    if (used_cu_hours is None or budget_cu_hours <= 0 or batch_size < 0
-            or not math.isfinite(used_cu_hours) or used_cu_hours < 0):
+    # NaN compares false with everything, so a NaN budget or batch must be refused by name, not by a comparison.
+    if (not _usable(used_cu_hours) or not _usable(budget_cu_hours) or budget_cu_hours == 0
+            or not isinstance(batch_size, int) or not _usable(batch_size)):
         return CUState("HARD_STOP", 1.0, 0, False, False)
     ratio = used_cu_hours / budget_cu_hours
     if ratio >= HARD_STOP_AT:
@@ -57,7 +62,7 @@ class ScheduleVerdict:
 def projected_monthly_cu_hours(interval_s: float, busy_s: float, *, from_hour: float = 0, to_hour: float = 24,
                                cu: float = MIN_CU) -> float:
     """Each run wakes the compute, works busy_s, and the compute stays up until 5 idle minutes have passed."""
-    if not (interval_s > 0 and busy_s >= 0 and 0 <= from_hour < to_hour <= 24 and cu > 0):
+    if not (0 < interval_s < math.inf and busy_s >= 0 and 0 <= from_hour < to_hour <= 24 and cu > 0):
         return math.inf  # an invalid schedule never fits
     day = [from_hour * 3600 + k * interval_s for k in range(math.ceil((to_hour - from_hour) * 3600 / interval_s))]
     active, up_until = 0.0, -math.inf
@@ -71,4 +76,5 @@ def projected_monthly_cu_hours(interval_s: float, busy_s: float, *, from_hour: f
 def check_schedule(interval_s: float, busy_s: float, *, budget_cu_hours: float = NEON_FREE_CU_HOURS,
                    **window: float) -> ScheduleVerdict:
     used = projected_monthly_cu_hours(interval_s, busy_s, **window)
-    return ScheduleVerdict("PASS" if used < budget_cu_hours else "HARD_BLOCK", used, budget_cu_hours)
+    fits = _usable(budget_cu_hours) and used < budget_cu_hours
+    return ScheduleVerdict("PASS" if fits else "HARD_BLOCK", used, budget_cu_hours)

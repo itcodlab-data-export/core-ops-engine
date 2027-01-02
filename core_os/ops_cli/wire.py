@@ -12,8 +12,10 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
 
 from ..errors import CoreOSError
+from ..transport.target_guard import OutboundTargetError, origin_of
 
 URL_ENV, TOKEN_ENV = "CONTROL_API_URL", "CONTROL_API_TOKEN"
+PRIVATE_ENV = "CONTROL_API_ALLOW_PRIVATE"  # "1" = this machine or the operator's own VPN may be the target
 PREFIX = "/api/v1/control"
 _URL = re.compile(r"(https?)://([A-Za-z0-9.\-]+)(?::(\d{1,5}))?/?")
 _TOKEN = re.compile(r"[\x21-\x7e]{32,512}")
@@ -37,6 +39,7 @@ class Wire(Protocol):
 class Target:
     url: str
     token: str
+    allow_private: bool = False
 
     def __repr__(self) -> str:
         return "Target([REDACTED])"
@@ -52,17 +55,33 @@ def _private(host: str) -> bool:
     return ip.is_loopback or ip in ipaddress.ip_network("100.64.0.0/10")
 
 
-def target_from_env(env: Mapping[str, str]) -> Target:
-    """Both values come from the environment only. Plain http is accepted on this machine or over Tailscale."""
-    url, token = env.get(URL_ENV, "").strip(), env.get(TOKEN_ENV, "")
-    match = _URL.fullmatch(url)
+def check_url(url: str, allow_private: bool) -> None:
+    """https to a public host. With the opt-in also this machine or 100.64.0.0/10, over http or https."""
+    match = _URL.fullmatch(url) if isinstance(url, str) else None
     if match is None:
-        raise CliError("CONTROL_API_URL_MISSING" if not url else "CONTROL_API_URL_INVALID", 3)
-    if match.group(1) == "http" and not _private(match.group(2)):
+        raise CliError("CONTROL_API_URL_INVALID", 3)
+    if _private(match.group(2)):
+        if not allow_private:
+            raise CliError("CONTROL_API_URL_PRIVATE", 3)
+        return
+    if match.group(1) == "http":
         raise CliError("CONTROL_API_URL_NOT_HTTPS", 3)
+    try:
+        origin_of(url)
+    except OutboundTargetError:
+        raise CliError("CONTROL_API_URL_NOT_PUBLIC", 3) from None
+
+
+def target_from_env(env: Mapping[str, str]) -> Target:
+    """All values come from the environment only."""
+    url, token = env.get(URL_ENV, "").strip(), env.get(TOKEN_ENV, "")
+    allow_private = env.get(PRIVATE_ENV) == "1"
+    if not url:
+        raise CliError("CONTROL_API_URL_MISSING", 3)
+    check_url(url, allow_private)
     if not _TOKEN.fullmatch(token):
         raise CliError("CONTROL_API_TOKEN_MISSING" if not token else "CONTROL_API_TOKEN_INVALID", 3)
-    return Target(url.rstrip("/"), token)
+    return Target(url.rstrip("/"), token, allow_private)
 
 
 def default_wire(target: Target) -> Wire:
@@ -70,7 +89,7 @@ def default_wire(target: Target) -> Wire:
         from .http_wire import HttpWire
     except ImportError:
         raise CliError("TRANSPORT_NOT_INSTALLED", 3) from None
-    return HttpWire(target.url, target.token)
+    return HttpWire(target.url, target.token, allow_private=target.allow_private)
 
 
 def call(wire: Wire, method: str, path: str, body: Mapping[str, Any] | None = None) -> Any:

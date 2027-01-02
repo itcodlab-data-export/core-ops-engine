@@ -17,7 +17,7 @@ from .egress import EgressConfig, validate_egress
 from .errors import AuthError, RateLimitError, TransportNetworkError, TransportTimeout, UpstreamUnavailableError
 from .models import DEFAULT_TIMEOUT_S, HTTPRequest, HTTPResponse, Transport, check_timeout
 from .retry import RetryPolicy
-from .target_guard import check_target, normalise_allowlist
+from .target_guard import check_headers, check_target, normalise_allowlist
 from .telemetry import TelemetryEvent, TelemetryHook, account_ref, emit, redact_headers, safe_target
 
 
@@ -56,6 +56,7 @@ class ManagedHTTPClient:
         merged = {**self._headers, **(headers or {})}
         if self._cookies:
             merged["Cookie"] = "; ".join(f"{k}={v}" for k, v in sorted(self._cookies.items()))
+        check_headers(method, merged)
         req = HTTPRequest(method.upper(), url, merged, body)
         last = "none"
         for attempt in range(1, self.retry.max_attempts + 1):

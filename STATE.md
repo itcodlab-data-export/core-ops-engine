@@ -1,14 +1,15 @@
 # STATE - core-ops-engine (keep < 80 lines, no commit SHAs here)
 
-Updated: 2026-12-31
+Updated: 2027-01-02
 Done: slice 1, distributed execution core (CORE-001..CORE-008).
 Done: slice 2, shield pipeline (CORE-009..CORE-014).
 Done: public-repo migration: fresh history, fail-closed runtime config, hygiene gate, hardened CI.
 In review: Master Shift wave 1 (CORE-015..CORE-026 plus MEGA follow-ups) as PR #1, not merged.
 In review: Master Shift wave 2 (ULTRA / SHIFT / C3-WAVE-2 follow-ups + security closure) as PR #2, stacked on PR #1.
-In review: AUDIT-1 micro-level audit fixes, stacked on PR #2 (report in docs/handoffs).
+In review: AUDIT-1 micro-level audit fixes, as PR #3, stacked on PR #2 (report in docs/handoffs).
+In review: Audit P2 (shield proof, 14 cracks fixed, live smoke tool) as PR #4, stacked on PR #3.
 Tests: 0 failed / 0 skipped / 0 xfailed (counts in CHANGELOG).
-Next: owner review; merge PR #1, then PR #2; then the activation steps below.
+Next: owner review; merge PR #1, #2, #3, then #4; then the activation steps below.
 
 ## Master Shift wave 2 (PR #2)
 - Clean file snapshots of the old wave PRs #19-#34 (no history). Left out by scope: warm-up networks, spintax,
@@ -33,6 +34,9 @@ Next: owner review; merge PR #1, then PR #2; then the activation steps below.
 - Ports without a source read "not connected": approvals, sync push, EAC lag / quota, adapter health.
 - EAC: set EAC_ATTEST_KEY (+ EAC_ATTEST_KID) on the Worker and the client, EAC_ALLOWED_ORIGINS on the client.
 - Control API: CONTROL_API_LOCKOUT_KEY (32+), CONTROL_API_TRUSTED_PROXIES (the dashboard host only).
+- EAC Worker and client must be deployed together (kill-switch version). Leads need source_url / source_url_ref.
+- CLI to loopback / tailnet needs CONTROL_API_ALLOW_PRIVATE=1. Smoke after cutover: python tools/live_smoke.py.
+- Domain suppression: store InboundWebAdapter's domain HMAC through suppress(); the lookup already blocks.
 - Each ManagedHTTPClient account needs its allowed_origins; without one nothing is sent.
 - Channel pause is refused until UPE reads it; operator audit should move to an append-only table.
 

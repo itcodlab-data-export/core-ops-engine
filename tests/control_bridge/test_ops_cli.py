@@ -131,7 +131,7 @@ def test_bad_setup_exits_3(env, code):
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:8000", "http://localhost:8000/", "http://" + TAILNET_IP + ":8000", "https://x.test"])
 def test_accepted_addresses(url):
-    target = wire.target_from_env({**OK_ENV, "CONTROL_API_URL": url})
+    target = wire.target_from_env({**OK_ENV, "CONTROL_API_URL": url, "CONTROL_API_ALLOW_PRIVATE": "1"})
     assert target.url == url.rstrip("/") and target.token not in repr(target)
 
 
@@ -186,7 +186,7 @@ def server():
 
 def test_http_wire(server):
     url, seen = server
-    http = HttpWire(url, "secret-token")
+    http = HttpWire(url, "secret-token", allow_private=True)
     assert http.request("POST", "/ok", {"b": 2}) == (200, {"a": 1})
     assert seen[0] == ("POST", "/ok", "Bearer secret-token", b'{"b": 2}')
     assert http.request("GET", "/no", None) == (409, {"error": {"code": "CONFLICT"}})
@@ -201,7 +201,7 @@ def test_http_wire_ignores_proxy_variables(server, monkeypatch):
     monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
     monkeypatch.setenv("NO_PROXY", "")
-    assert HttpWire(url, "secret-token").request("POST", "/ok", {"b": 2}) == (200, {"a": 1})  # straight to the API
+    assert HttpWire(url, "secret-token", allow_private=True).request("POST", "/ok", {"b": 2}) == (200, {"a": 1})  # straight to the API
 
 
 @pytest.mark.parametrize("url", ["http://10.0.0.5:8000", "http://169.254.169.254", "ftp://api.example", "https://u:p@api.example",
@@ -216,6 +216,6 @@ def test_http_wire_errors_carry_no_url_or_token():
     from core_os.ops_cli.http_wire import WireError
     token = "-".join(("tok", "0123456789"))
     with pytest.raises(WireError) as err:
-        HttpWire("http://127.0.0.1:1", token).request("GET", "/x", None)
+        HttpWire("http://127.0.0.1:1", token, allow_private=True).request("GET", "/x", None)
     assert token not in str(err.value) and "127.0.0.1" not in str(err.value)
     assert err.value.__cause__ is None and err.value.__suppress_context__

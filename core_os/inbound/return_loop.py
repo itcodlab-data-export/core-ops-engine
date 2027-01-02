@@ -193,6 +193,6 @@ def _need(p: Mapping[str, Any], key: str) -> str:
 
 def check_contact_ref(value: Any) -> str:
     """Raise InboundRejected unless value is an opaque contact reference."""
-    if not isinstance(value, str) or not _CONTACT_REF.match(value):
+    if not isinstance(value, str) or not _CONTACT_REF.fullmatch(value):
         raise InboundRejected("contact reference must be an opaque id")
     return value

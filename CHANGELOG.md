@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.4.2 - 2027-01-02 - Audit P2: adversarial shield proof (in review, stacked on AUDIT-1 (PR #3))
+- tests/shield_adversarial_proof: real attacks on all four gates; 14 cracks found, each fixed after a failing test.
+- Kill switch is asked again inside the final transaction; its events are versioned on both EAC sides.
+- Stored job, lead country, domain suppression, UK free mailboxes and source_url are enforced in authorize.
+- Backup client and CLI: public https targets only, no header injection; CONTROL_API_ALLOW_PRIVATE opt-in.
+- Reaper always flushes before a kill and survives a hanging flush; NaN / infinite budgets hard-stop.
+- R11 / R12 catch process, asyncio, dynamic-code and run-time patching routes.
+- tools/live_smoke.py: read-only live check; live round-trip 16 checks with a hostile relay.
+- Merged with AUDIT-1: its env-var contract lists the two new names; live smoke reads EAC_WORKER_URL.
+
 ## 0.4.1 - 2027-01-02 - AUDIT-1 micro-level system audit (in review, stacked on PR #2)
 - P1: HITL approvals port is tenant-bound; engine DB sessions carry a 15 s statement_timeout (backups: snapshot
   session, 10 min); STATE.md no longer lists legacy env names as go-live needs.

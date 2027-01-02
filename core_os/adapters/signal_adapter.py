@@ -17,6 +17,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from .. import compliance
 from ..errors import ProviderContractChanged
+from ..geo_compliance.pecr import is_freemail
 from .base import AdapterError, EndpointConfig, Transport, contact_hmac, email_domain, hmac_hex
 
 ENV_PREFIX = "SIGNAL"
@@ -65,6 +66,8 @@ def normalize(raw: Mapping[str, Any], hmac_key: bytes) -> IntakeRecord:
     c_hmac = contact_hmac(hmac_key, email)
     provenance = {k: raw[k] for k in PROVENANCE_KEYS if k in raw}
     provenance["email_domain_hmac"] = hmac_hex(hmac_key, domain)
+    if is_freemail(domain):  # a free mailbox is a person (UK PECR), whatever the source claims
+        provenance["subscriber_type"] = "individual"
     return IntakeRecord(
         prospect_key="pk_" + hmac_hex(hmac_key, f"prospect|{email.strip().lower()}")[:40],
         contact_hmac=c_hmac,

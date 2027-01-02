@@ -76,7 +76,7 @@ def test_hostile_jurisdiction_is_blocked(text):
 @pytest.mark.parametrize("value", ["true", "True", 1, "yes", [True], {"x": True}, None])
 @pytest.mark.parametrize("flag", sorted(GOOD_MESSAGE))
 def test_compliance_flags_cannot_be_faked_with_truthy_values(flag, value):
-    prov = {"eligibility_status": "ELIGIBLE", "source_name": "s", "collected_at": "t"}
+    prov = {"eligibility_status": "ELIGIBLE", "source_name": "s", "source_url": "ref-1", "collected_at": "t"}
     assert compliance.check("US", "mail", "send", GOOD_MESSAGE, prov, today=TODAY).allowed
     assert not compliance.check("US", "mail", "send", {**GOOD_MESSAGE, flag: value}, prov, today=TODAY).allowed
 
