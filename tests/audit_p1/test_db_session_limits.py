@@ -30,3 +30,11 @@ def test_a_stuck_statement_is_cancelled(db):
 def test_timeout_must_be_a_sane_bound(db, bad):
     with pytest.raises(ValueError):
         Database(db._dsn, statement_timeout_ms=bad)
+
+
+def test_snapshot_session_is_repeatable_read_read_only_with_the_long_bound(db):
+    with db.session(snapshot=True) as conn:
+        row = conn.execute("SELECT current_setting('transaction_isolation') AS iso, "
+                           "current_setting('transaction_read_only') AS ro, "
+                           "current_setting('statement_timeout') AS t").fetchone()
+    assert (row["iso"], row["ro"], row["t"]) == ("repeatable read", "on", "10min")

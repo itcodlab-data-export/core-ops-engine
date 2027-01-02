@@ -32,13 +32,19 @@ class Database:
         return "Database(dsn=[REDACTED])"
 
     @contextmanager
-    def session(self) -> Iterator[psycopg.Connection]:
-        """One short transaction; commit on success, rollback on error, always close."""
+    def session(self, *, snapshot: bool = False) -> Iterator[psycopg.Connection]:
+        """One short transaction; commit on success, rollback on error, always close.
+
+        snapshot=True: one REPEATABLE READ, READ ONLY transaction (backups), bounded by MAX_STATEMENT_TIMEOUT_MS.
+        """
         conn = psycopg.connect(self._dsn, connect_timeout=self._connect_timeout, row_factory=dict_row)
         try:
+            if snapshot:
+                conn.isolation_level, conn.read_only = psycopg.IsolationLevel.REPEATABLE_READ, True
+            limit = MAX_STATEMENT_TIMEOUT_MS if snapshot else self._statement_timeout_ms
             with conn.transaction():
                 # transaction-local: a stuck statement or lock wait is cancelled instead of pinning the connection
-                conn.execute("SELECT set_config('statement_timeout', %s, TRUE)", (str(self._statement_timeout_ms),))
+                conn.execute("SELECT set_config('statement_timeout', %s, TRUE)", (str(limit),))
                 yield conn
         finally:
             conn.close()
