@@ -79,7 +79,8 @@ def test_32_workers_start_nothing_after_the_block_is_committed(rig, a, block):
         at_block = started(rig)
         statuses = [f.result(120) for f in running]
     assert started(rig) == at_block == len(sent) == statuses.count("ACCEPTED")
-    assert set(statuses) <= {"ACCEPTED", "HOLD"} and "HOLD" in statuses
+    assert set(statuses) <= {"ACCEPTED", "HOLD"}
+    assert "HOLD" in statuses  # the switch overtook the queue: waiting senders must not delay it until they are done
     switch(False, "resume")  # ON -> OFF: a new job flows again
     helpers.make_job(rig.db, 99, account="acct-99")
     assert rig.attempt(rig.claim(99))[0] == "ACCEPTED"

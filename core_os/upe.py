@@ -6,7 +6,7 @@ authorize():  suppression -> compliance -> account/eligibility/branch -> prospec
               -> shield gates 4, 1, 3 -> short-lived permit (60 s API/mail, 180 s browser).
               Audit row always.
 dispatch():   permit TTL -> Neon pre-check -> EAC T-1s revalidate -> Neon final gate
-              (job unchanged, kill switch, shield gates 1-4, idempotency key, PENDING -> DISPATCHING) -> provider.send -> ACCEPTED,
+              (job unchanged, shield gates 1-4, kill switch, idempotency key, PENDING -> DISPATCHING) -> provider.send -> ACCEPTED,
               or UNKNOWN -> RECONCILIATION_REQUIRED with zero blind retries.
 Any Neon or EAC failure -> HOLD, 0 outbound actions. provider.send is called only here.
 """
@@ -257,13 +257,14 @@ class UPE:
                     raise _FinalGateHold(v_now)
                 if not mbc.unchanged(conn, job):
                     raise _FinalGateHold(v_now, "JOB_CHANGED")
-                # FOR SHARE: a switch-on either waits for this commit or is already visible here
-                switch = conn.execute("SELECT engaged FROM control_kill_switch WHERE id = 1 FOR SHARE").fetchone()
-                if switch is not None and switch["engaged"] is not False:
-                    raise _FinalGateHold(v_now, "KILL_SWITCH_ON")
                 result = shield.evaluate(conn, job, shield.DISPATCH)
                 if not result.ok:
                     raise _ShieldBlock(v_now, result)
+                # FOR SHARE: a switch-on either waits for this commit or is already visible here. Asked after the shield,
+                # which queues senders one at a time: a queue of waiting senders must never hold this row.
+                switch = conn.execute("SELECT engaged FROM control_kill_switch WHERE id = 1 FOR SHARE").fetchone()
+                if switch is not None and switch["engaged"] is not False:
+                    raise _FinalGateHold(v_now, "KILL_SWITCH_ON")
                 shield.audit(conn, job, result)
                 shield.record_attempt(conn, job)
                 cur = conn.execute("INSERT INTO idempotency_keys (idempotency_key, job_id, state) "
