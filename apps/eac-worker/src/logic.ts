@@ -36,6 +36,7 @@ export interface SyncPayload {
   locks_upsert?: Array<{ prospect_key: string; job_id: string; fencing_token: number; expires_at_ms: number }>;
   locks_release?: Array<{ prospect_key: string; job_id: string }>;
   kill_switch?: boolean;
+  kill_switch_version?: number;
 }
 
 export const DEFAULT_MAX_LAG_MS = 120_000;
@@ -81,5 +82,8 @@ export function validateSync(raw: unknown): SyncPayload {
     if (!isNonEmptyString(l.prospect_key) || !isNonEmptyString(l.job_id)) throw new Error("bad release");
   }
   if (p.kill_switch !== undefined && typeof p.kill_switch !== "boolean") throw new Error("bad kill_switch");
+  if (p.kill_switch_version !== undefined && (!isInt(p.kill_switch_version) || p.kill_switch_version < 0)) {
+    throw new Error("bad kill_switch_version");
+  }
   return p as unknown as SyncPayload;
 }

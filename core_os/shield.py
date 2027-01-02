@@ -190,6 +190,8 @@ def _account_lease(c: Context) -> object:
 
 @check("SH-50")
 def _window_caps(c: Context) -> object:
+    if any(type(n) is not int or n < 0 for n in (c.sent_1h, c.sent_24h, c.sent_7d, c.pending)):
+        return "COUNT_INVALID"  # NaN and negative numbers are below every cap
     for window, used in (("hourly", c.sent_1h), ("daily", c.sent_24h), ("weekly", c.sent_7d)):
         if used >= guard.CEILINGS[f"{c.lane}_{window}"]:
             return f"{window.upper()}_CAP"

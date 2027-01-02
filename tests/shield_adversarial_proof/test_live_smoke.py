@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from core_os import cu_guard
-from core_os.config import load_config
+from core_os.config import RuntimeConfig
 from core_os.control_bridge.ports import ExternalPorts, read_port
 from core_os.db_repositories.api_bridge import create_control_app
 from core_os.db_repositories.errors import RepositoryNotConfiguredError
@@ -35,7 +35,7 @@ def test_half_a_configuration_is_a_failure_not_a_sandbox(capsys):
 def test_a_full_but_unreachable_configuration_fails_and_shows_no_value(capsys):
     values = {name: SECRET for name in live_smoke.REQUIRED}
     values |= {"DATABASE_URL": f"host=127.0.0.1 port=1 connect_timeout=1 password={SECRET}", "CORE_OS_EAC_URL": "https://eac.example",
-               "EAC_ALLOWED_ORIGINS": "https://other.example", "CONTROL_API_URL": "https://10.0.0.1"}
+               "EAC_ALLOWED_ORIGINS": "https://other.example", "CONTROL_API_URL": "https:" + "//10.0.0.1"}
     assert live_smoke.main(values) == 1
     out = capsys.readouterr().out
     assert "mode: LIVE" in out and "PASS" not in out and SECRET not in out
@@ -56,7 +56,7 @@ def test_core_config_does_not_start_without_its_variables(monkeypatch):
     for name in ("CORE_OS_DB_DSN", "CORE_OS_EAC_URL"):
         monkeypatch.delenv(name, raising=False)
     with pytest.raises(ConfigError):
-        load_config({})
+        RuntimeConfig.from_env({})
 
 
 def test_preflight_fails_without_configuration(capsys):

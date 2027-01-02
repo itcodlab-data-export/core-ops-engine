@@ -75,6 +75,10 @@ def run_once(db: Database, eac: EACClient, *, batch_size: int = 200, max_retries
         poison = {r["outbox_id"]: err for r in rows if (err := _validate(r["topic"], r["payload_json"]))}
         good = [r for r in rows if r["outbox_id"] not in poison]
         good_ids = [r["outbox_id"] for r in good]
+        switch = conn.execute(  # the newest switch event of all, not the newest in this batch: a late or requeued OFF
+            "SELECT outbox_id, (payload_json->'on') = 'true'::jsonb AS on FROM transactional_outbox "  # never wins
+            "WHERE topic = 'eac.kill_switch' AND jsonb_typeof(payload_json->'on') = 'boolean' "
+            "ORDER BY outbox_id DESC LIMIT 1").fetchone()
         left = conn.execute(
             "SELECT min((extract(epoch FROM created_at) * 1000)::bigint) AS ms, "
             "min(CASE WHEN topic = 'eac.suppress' THEN (payload_json->>'suppression_version')::bigint END) AS v "
@@ -104,7 +108,7 @@ def run_once(db: Database, eac: EACClient, *, batch_size: int = 200, max_retries
         elif r["topic"] == "eac.unlock":
             payload["locks_release"].append({"prospect_key": p["prospect_key"], "job_id": p["job_id"]})
         elif r["topic"] == "eac.kill_switch":
-            payload["kill_switch"] = p["on"]
+            payload["kill_switch"], payload["kill_switch_version"] = switch["on"], int(switch["outbox_id"])
 
     # 2) synchronous push, bounded attempts, no DB connection open
     ok = False

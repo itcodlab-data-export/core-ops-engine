@@ -143,6 +143,16 @@ def assert_fence(conn: psycopg.Connection, job_id: str, fencing_token: int) -> N
         raise StaleWorkerError(job_id, fencing_token)
 
 
+JOB_FIELDS = ("branch", "account_id", "prospect_key", "contact_hmac", "jurisdiction", "platform", "channel", "action")
+
+
+def unchanged(conn: psycopg.Connection, job: Job) -> bool:
+    """True when the worker's copy still is the stored job: same recipient, account, country and message."""
+    row = conn.execute("SELECT * FROM mbc_jobs WHERE job_id = %s", (job.job_id,)).fetchone()
+    return (row is not None and all(getattr(job, name) == row[name] for name in JOB_FIELDS)
+            and job.payload == (row["payload_json"] or {}))
+
+
 REAP_SQL = """
 UPDATE mbc_jobs
    SET state = 'RECONCILIATION_REQUIRED',

@@ -96,7 +96,13 @@ export class ExecutionAuthCoordinator extends DurableObject<Env> implements Stat
       for (const r of p.locks_release ?? []) {
         this.sql.exec(`DELETE FROM locks WHERE prospect_key = ? AND job_id = ?`, r.prospect_key, r.job_id);
       }
-      if (typeof p.kill_switch === "boolean") this.setMeta("kill_switch", p.kill_switch ? "1" : "0");
+      // Ordered by its own version: an older push that arrives late changes nothing (see apply_sync in core_os/eac.py).
+      const next = p.kill_switch_version ?? 0;
+      const known = Number(this.meta("kill_switch_version") ?? "0");
+      if (typeof p.kill_switch === "boolean" && (next >= known || (p.kill_switch && next === 0))) {
+        this.setMeta("kill_switch", p.kill_switch ? "1" : "0");
+        this.setMeta("kill_switch_version", String(Math.max(known, next)));
+      }
       this.setMeta("suppression_version", String(Math.max(this.suppressionVersion(), p.suppression_version)));
       const wm = this.watermarkMs();
       this.setMeta("neon_sync_watermark_ts", String(wm === null ? p.watermark_ms : Math.max(wm, p.watermark_ms)));

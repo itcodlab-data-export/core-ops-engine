@@ -677,6 +677,104 @@
     "kill_switch": false,
     "locks": {}
    }
+  },
+  {
+   "name": "stale_kill_switch_off_is_ignored",
+   "start": {},
+   "pushes": [
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 0,
+     "kill_switch": true,
+     "kill_switch_version": 8
+    },
+    {
+     "watermark_ms": 1800000000001,
+     "suppression_version": 0,
+     "kill_switch": false,
+     "kill_switch_version": 7
+    }
+   ],
+   "expect": {
+    "suppression_version": 0,
+    "watermark_ms": 1800000000001,
+    "suppressed": [],
+    "kill_switch": true,
+    "locks": {}
+   }
+  },
+  {
+   "name": "newer_kill_switch_off_applies",
+   "start": {},
+   "pushes": [
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 0,
+     "kill_switch": true,
+     "kill_switch_version": 8
+    },
+    {
+     "watermark_ms": 1800000000001,
+     "suppression_version": 0,
+     "kill_switch": false,
+     "kill_switch_version": 9
+    }
+   ],
+   "expect": {
+    "suppression_version": 0,
+    "watermark_ms": 1800000000001,
+    "suppressed": [],
+    "kill_switch": false,
+    "locks": {}
+   }
+  },
+  {
+   "name": "unversioned_off_cannot_undo_a_versioned_on",
+   "start": {},
+   "pushes": [
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 0,
+     "kill_switch": true,
+     "kill_switch_version": 8
+    },
+    {
+     "watermark_ms": 1800000000001,
+     "suppression_version": 0,
+     "kill_switch": false
+    }
+   ],
+   "expect": {
+    "suppression_version": 0,
+    "watermark_ms": 1800000000001,
+    "suppressed": [],
+    "kill_switch": true,
+    "locks": {}
+   }
+  },
+  {
+   "name": "unversioned_on_always_applies",
+   "start": {},
+   "pushes": [
+    {
+     "watermark_ms": 1800000000000,
+     "suppression_version": 0,
+     "kill_switch": false,
+     "kill_switch_version": 8
+    },
+    {
+     "watermark_ms": 1800000000001,
+     "suppression_version": 0,
+     "kill_switch": true
+    }
+   ],
+   "expect": {
+    "suppression_version": 0,
+    "watermark_ms": 1800000000001,
+    "suppressed": [],
+    "kill_switch": true,
+    "locks": {}
+   }
   }
  ]
 }

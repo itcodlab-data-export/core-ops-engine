@@ -31,10 +31,11 @@ def seed_lead(db: Database, prospect_key: str, contact_hmac: str, jurisdiction: 
     prov = extra.pop("provenance", {})
     with db.session() as conn:
         conn.execute(
-            "INSERT INTO raw_leads_intake (prospect_key, contact_hmac, jurisdiction, source_name, collected_at, "
+            "INSERT INTO raw_leads_intake (prospect_key, contact_hmac, jurisdiction, source_name, source_url, collected_at, "
             "lawful_basis, notice_ref, consent_ref, eligibility_status, provenance_json) "
-            "VALUES (%s,%s,%s,%s, now(), %s,%s,%s,%s,%s)",
+            "VALUES (%s,%s,%s,%s,%s, now(), %s,%s,%s,%s,%s)",
             (prospect_key, contact_hmac, jurisdiction, extra.get("source_name", "public-directory"),
+             extra.get("source_url", "source-ref-1"),
              extra.get("lawful_basis", "legitimate_use"), extra.get("notice_ref", "notice-1"),
              extra.get("consent_ref"), extra.get("eligibility_status", "ELIGIBLE"), json.dumps(prov)))
 

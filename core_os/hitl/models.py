@@ -35,7 +35,7 @@ ALLOWED: dict[TicketState, frozenset[TicketState]] = {
 
 
 def check_ref(name: str, value: str) -> str:
-    if not isinstance(value, str) or not _REF.match(value):
+    if not isinstance(value, str) or not _REF.fullmatch(value):
         raise ValueError(f"{name} must be an opaque reference (letters, digits, : _ . -; max 128)")
     return value
 

@@ -36,6 +36,11 @@ def _flag(m: Mapping[str, Any], key: str) -> bool:
     return m.get(key) is True
 
 
+def _text(m: Mapping[str, Any], key: str) -> bool:
+    value = m.get(key)
+    return isinstance(value, str) and bool(value.strip())
+
+
 def check(jurisdiction: str | None, channel: str, action: str, message: Mapping[str, Any],
           provenance: Mapping[str, Any] | None, *, today: date) -> ComplianceResult:
     j = normalize(jurisdiction)
@@ -45,7 +50,8 @@ def check(jurisdiction: str | None, channel: str, action: str, message: Mapping[
         return _deny("PROVENANCE_MISSING", j)
     if provenance.get("eligibility_status") != "ELIGIBLE":
         return _deny("LEAD_NOT_ELIGIBLE", j)
-    if not provenance.get("source_name") or not provenance.get("collected_at"):
+    if not (_text(provenance, "source_name") and provenance.get("collected_at")
+            and (_text(provenance, "source_url") or _text(provenance, "source_url_ref"))):
         return _deny("PROVENANCE_INCOMPLETE", j)
     if not _flag(message, "sender_identified") or not _flag(message, "has_opt_out"):
         return _deny("SENDER_OR_OPT_OUT_MISSING", j)

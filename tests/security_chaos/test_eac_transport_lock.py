@@ -162,8 +162,8 @@ def test_redirect_contract():
 # ---------------- attestation ----------------
 def signed(answer: bytes = ALLOW, **change: Any) -> Reply:
     def reply(path, headers, sent):
-        issued = change.get("issued", now_ms())
-        expires = change.get("expires", issued + 30_000)
+        issued = now_ms() + change["issued_in"] if "issued_in" in change else change.get("issued", now_ms())
+        expires = now_ms() + change["expires_in"] if "expires_in" in change else (issued if isinstance(issued, int) else now_ms()) + 30_000
         kid = change.get("kid", "k1")
         decision = change.get("decision", "SYNC_OK" if path == "/sync" else "ALLOW")
         sig = signature(change.get("path", path), change.get("nonce", headers.get("x-eac-nonce", "")),
@@ -188,8 +188,8 @@ def test_signed_answer_is_accepted_and_each_call_has_a_new_nonce():
     {"key": REVAL + "x" * 20}, {"key": REVAL}, {"nonce": "0" * 32}, {"path": "/sync"}, {"sent": b'{"job_id":"other"}'},
     {"signed": b'{"verdict":"DENY","reason":"SUPPRESSED"}'}, {"sig": ""}, {"sig": "0" * 64}, {"sig": "\u00e9" * 64},
     {"kid": "k9"}, {"kid": ""}, {"kid": "../k1"}, {"signed_kid": "k2"}, {"tenant": "other"}, {"decision": "DENY"},
-    {"issued": now_ms() - 120_000}, {"issued": now_ms() + 120_000}, {"expires": now_ms() - 1},
-    {"expires": now_ms() + 3_600_000}, {"signed_issued": 1}, {"issued": "soon"}])
+    {"issued_in": -120_000}, {"issued_in": 120_000}, {"expires_in": -1},
+    {"expires_in": 3_600_000}, {"signed_issued": 1}, {"issued": "soon"}])
 def test_forged_replayed_or_altered_allow_is_refused(change):
     with server(signed(**change)) as (base, _):
         with pytest.raises(EACUnavailable):

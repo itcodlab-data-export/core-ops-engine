@@ -3,7 +3,9 @@
 Starts the Worker on 127.0.0.1 with throwaway test secrets, then proves:
   valid key -> signed answers accepted (sync ack, revalidate verdict);
   wrong key, unknown kid, other tenant pin, clock skew -> EACUnavailable (HOLD);
-  Worker without an attest key -> 503 -> EACUnavailable (HOLD).
+  Worker without an attest key -> 503 -> EACUnavailable (HOLD);
+  a relay in front of the real Worker that changes one byte of the answer or signature, redirects (301 / 302) or
+  never answers, and a closed port -> EACUnavailable (HOLD); a stale kill-switch OFF never undoes a newer ON.
 Run from the repo root: python tools/eac_live_roundtrip.py   (needs `npm ci` in apps/eac-worker). Exit 0 = all pass.
 """
 from __future__ import annotations
@@ -15,7 +17,10 @@ import subprocess
 import sys
 import time
 import urllib.request
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -67,6 +72,44 @@ def refused(call) -> bool:
     return False
 
 
+@contextmanager
+def relay(upstream: str, attack: str):
+    """Sits between the client and the real Worker and attacks the answer."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = self.rfile.read(int(self.headers["content-length"]))
+            head = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "content-length", "connection")}
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(urllib.request.Request(upstream + self.path, data=body, headers=head), timeout=10) as got:
+                raw, out = got.read(), {k.lower(): v for k, v in got.headers.items() if k.lower().startswith("x-eac-")}
+            if attack == "timeout":
+                time.sleep(1.5)
+            elif attack == "body":
+                raw = raw[:-2] + bytes([raw[-2] ^ 1]) + raw[-1:]
+            elif attack == "signature":
+                out["x-eac-signature"] = ("1" if out["x-eac-signature"][0] == "0" else "0") + out["x-eac-signature"][1:]
+            status = int(attack) if attack.isdigit() else 200
+            try:
+                self.send_response(status)
+                for name, value in ({"location": upstream + self.path} if status != 200 else out).items():
+                    self.send_header(name, value)
+                self.send_header("content-length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+            except OSError:
+                pass  # the client gave up, as it should
+
+        def log_message(self, *args) -> None:
+            pass
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def main() -> int:
     results: list[tuple[str, bool]] = []
     proc = start(8787, KEY)
@@ -91,6 +134,17 @@ def main() -> int:
         results.append(("clock skew / expired -> HOLD", refused(lambda: skewed.revalidate({"job_id": "j1"}))))
         unsigned_ok = client(base)  # loopback, no key: accepts without checking; must still parse
         results.append(("loopback opt-in without key still parses", "verdict" in unsigned_ok.revalidate({"job_id": "j1"})))
+        ask = {"job_id": "j1", "prospect_key": "p1", "contact_hmac": "h1", "fencing_token": 1, "suppression_version": 0}
+        with relay(base, "none") as via:  # control: the relay itself does not break the answer
+            results.append(("relay without attack -> ALLOW", client(via, attest_key=KEY).revalidate(ask)["verdict"] == "ALLOW"))
+        for attack in ("body", "signature", "301", "302", "timeout"):
+            with relay(base, attack) as via:
+                hit = HttpEACClient(via, SYNC, REVAL, timeout_s=0.7, allow_loopback=True, attest_key=KEY)
+                results.append((f"relay attack {attack} -> HOLD", refused(lambda c=hit: c.revalidate(ask))))
+        results.append(("unreachable -> HOLD", refused(lambda: client("http://127.0.0.1:1", attest_key=KEY).revalidate(ask))))
+        for on, version in ((True, 8), (False, 7)):
+            good.sync({"watermark_ms": now, "suppression_version": 0, "kill_switch": on, "kill_switch_version": version})
+        results.append(("stale kill-switch OFF after a newer ON -> DENY", good.revalidate(ask)["reason"] == "KILL_SWITCH"))
     finally:
         stop(proc)
     proc = start(8788, None)

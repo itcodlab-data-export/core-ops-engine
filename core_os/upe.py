@@ -6,7 +6,7 @@ authorize():  suppression -> compliance -> account/eligibility/branch -> prospec
               -> shield gates 4, 1, 3 -> short-lived permit (60 s API/mail, 180 s browser).
               Audit row always.
 dispatch():   permit TTL -> Neon pre-check -> EAC T-1s revalidate -> Neon final gate
-              (shield gates 1-4, idempotency key, PENDING -> DISPATCHING) -> provider.send -> ACCEPTED,
+              (job unchanged, kill switch, shield gates 1-4, idempotency key, PENDING -> DISPATCHING) -> provider.send -> ACCEPTED,
               or UNKNOWN -> RECONCILIATION_REQUIRED with zero blind retries.
 Any Neon or EAC failure -> HOLD, 0 outbound actions. provider.send is called only here.
 """
@@ -133,6 +133,9 @@ class UPE:
                                      mbc.PRE_DISPATCH_STATES, require_live_lease=False)
                 return Decision(verdict, rule)
 
+            # 0. the worker's copy must still be the stored job
+            if not mbc.unchanged(conn, job):
+                return stop("DENY", "JOB_CHANGED")
             # 1. global suppression
             if _is_suppressed(conn, job.contact_hmac):
                 return stop("DENY", "SUPPRESSED")
@@ -144,12 +147,17 @@ class UPE:
             if row is not None:
                 prov = dict(row.get("provenance_json") or {})
                 prov.update({k: row[k] for k in ("source_name", "lawful_basis", "notice_ref",
-                                                 "consent_ref", "eligibility_status")})
+                                                 "consent_ref", "eligibility_status", "source_url")})
                 prov["collected_at"] = row["collected_at"].isoformat()
             result = compliance.check(job.jurisdiction, job.channel, job.action,
                                       job.payload.get("message", {}), prov, today=self.today())
             if not result.allowed:
                 return stop("DENY", result.rule)
+            if compliance.normalize(row["jurisdiction"]) != result.jurisdiction:  # the lead decides, not the job label
+                return stop("DENY", "JURISDICTION_MISMATCH")
+            domain = prov.get("email_domain_hmac")
+            if domain is not None and _is_suppressed(conn, str(domain)):
+                return stop("DENY", "SUPPRESSED_DOMAIN")
             # 3. account ownership + branch authorization
             if job.action not in self.branch_policy.get(job.branch, set()):
                 return stop("DENY", "BRANCH_UNAUTHORIZED")
@@ -247,6 +255,12 @@ class UPE:
                 mbc.assert_fence(conn, job.job_id, job.fencing_token)
                 if v_now != permit.suppression_version or _is_suppressed(conn, job.contact_hmac):
                     raise _FinalGateHold(v_now)
+                if not mbc.unchanged(conn, job):
+                    raise _FinalGateHold(v_now, "JOB_CHANGED")
+                # FOR SHARE: a switch-on either waits for this commit or is already visible here
+                switch = conn.execute("SELECT engaged FROM control_kill_switch WHERE id = 1 FOR SHARE").fetchone()
+                if switch is not None and switch["engaged"] is not False:
+                    raise _FinalGateHold(v_now, "KILL_SWITCH_ON")
                 result = shield.evaluate(conn, job, shield.DISPATCH)
                 if not result.ok:
                     raise _ShieldBlock(v_now, result)
@@ -262,7 +276,7 @@ class UPE:
                                      ("AUTHORIZED",), require_live_lease=True)
                 _audit(conn, job, "ALLOW", "T1_REVALIDATED", v_now, permit.permit_id)
         except _FinalGateHold as hold:
-            return self._stop_dispatch(job, "HOLD", "SUPPRESSION_VERSION_CHANGED", hold.version)
+            return self._stop_dispatch(job, "HOLD", hold.rule, hold.version)
         except _ShieldBlock as block:
             return self._stop_dispatch(job, block.result.verdict, block.result.rule, block.version, block.result)
         except psycopg.Error:
@@ -309,9 +323,9 @@ class UPE:
 
 
 class _FinalGateHold(Exception):
-    def __init__(self, version: int) -> None:
+    def __init__(self, version: int, rule: str = "SUPPRESSION_VERSION_CHANGED") -> None:
         super().__init__("final gate hold")
-        self.version = version
+        self.version, self.rule = version, rule
 
 
 class _ShieldBlock(Exception):

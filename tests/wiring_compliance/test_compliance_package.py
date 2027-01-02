@@ -7,7 +7,7 @@ from core_os import compliance, upe
 
 MSG = {"sender_identified": True, "has_opt_out": True, "physical_address_present": True,
        "subject_not_deceptive": True}
-PROV = {"eligibility_status": "ELIGIBLE", "source_name": "web_form", "collected_at": "2026-12-01"}
+PROV = {"eligibility_status": "ELIGIBLE", "source_name": "web_form", "source_url": "ref-1", "collected_at": "2026-12-01"}
 
 
 def test_legacy_jurisdiction_api_reexported():

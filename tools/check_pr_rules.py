@@ -12,8 +12,9 @@ Rules
  R8  required CI workflow and EAC worker config exist; EAC has no KV auth binding
  R9  contracts/safety_lock.json matches the SHA-256 of every locked safety file
  R10 safety ceilings and the protective / declined split equal the values pinned here
- R11 UPE runs the shield in authorize and dispatch, before provider.send
- R12 no Python module bypasses UPE: no other .send, no network or automation import, no edit of the check table
+ R11 UPE runs the shield in authorize and dispatch, obeys its verdict, and only then calls provider.send
+ R12 no Python module bypasses UPE: no other .send, no network, process or dynamic-code route, no edit of the check
+     table, and no module replaces a part of the gate at run time
 """
 from __future__ import annotations
 
@@ -62,7 +63,19 @@ PINNED_PROTECTIVE = {f"SH-{n:02d}" for n in (12, 13, 15, 19, 20, 21, 22, 23, 24,
                                              49, 50, 52)}
 FORBIDDEN_IMPORTS = {"smtplib", "imaplib", "socket", "ssl", "http", "urllib", "urllib3", "requests", "httpx",
                      "aiohttp", "curl_cffi", "selenium", "playwright", "patchright", "camoufox", "instagrapi",
-                     "twikit", "subprocess", "importlib"}
+                     "twikit", "subprocess", "importlib", "ftplib", "poplib", "nntplib", "telnetlib", "xmlrpc",
+                     "socketserver", "asyncore", "asynchat", "websocket", "websockets", "pycurl", "httplib2", "paramiko",
+                     "asyncssh", "aiosmtplib", "boto3", "botocore", "grpc", "pyppeteer", "ctypes", "cffi",
+                     "multiprocessing", "pty", "webbrowser", "runpy", "builtins"}
+# asyncio reaches the network and processes without one of the imports above
+FORBIDDEN_ATTRS = {"open_connection", "open_unix_connection", "create_connection", "create_unix_connection",
+                   "create_datagram_endpoint", "sock_connect", "create_subprocess_exec", "create_subprocess_shell",
+                   "subprocess_exec", "subprocess_shell"}
+PROCESS_CALL = re.compile(r"system|popen|exec[lv]p?e?|spawn[lv]p?e?|posix_spawnp?|fork(?:pty)?")  # on the os module
+DYNAMIC_CODE = {"eval", "exec", "compile", "__import__"}
+# Modules that decide. Nobody may rebind a name in them, or in a class they export, from outside.
+GATE_MODULES = {"shield", "safety_guard", "upe", "mbc", "eac", "eac_attest", "jurisdiction", "pause_gate",
+                "dispatch_guard_hook"}
 # Reviewed stdlib HTTP clients. Each has a 15 s timeout, refuses redirects and is reached only through its own wire.
 IMPORT_EXCEPTIONS = {
     ("core_os/eac.py", "urllib"),                   # our own EAC worker
@@ -193,18 +206,99 @@ def _calls(fn: ast.AST, owner: str, attr: str) -> list[ast.Call]:
             and n.func.attr == attr and isinstance(n.func.value, ast.Name) and n.func.value.id == owner]
 
 
+def _obeyed(fn: ast.AST, run: ast.Call) -> bool:
+    """`x = shield.evaluate(...)` is followed by `if not x.ok:` whose block always leaves the function."""
+    for block in (b for n in ast.walk(fn) for b in (getattr(n, "body", None), getattr(n, "orelse", None)) if isinstance(b, list)):
+        at = next((i for i, n in enumerate(block) if isinstance(n, ast.Assign) and n.value is run), None)
+        if at is None or not isinstance(block[at].targets[0], ast.Name):
+            continue
+        name = block[at].targets[0].id
+        for n in block[at + 1:]:
+            if isinstance(n, ast.If) and ast.unparse(n.test) == f"not {name}.ok":
+                return isinstance(n.body[-1], (ast.Raise, ast.Return))
+            if any(isinstance(x, ast.Name) and x.id == name and isinstance(x.ctx, ast.Store) for x in ast.walk(n)):
+                return False
+    return False
+
+
 def _upe_runs_shield(tree: ast.AST) -> bool:
     fns = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
     for name, stage in (("_authorize_tx", "AUTHORIZE"), ("dispatch", "DISPATCH")):
         runs = [c for c in (_calls(fns[name], "shield", "evaluate") if name in fns else [])
                 if isinstance(c.args[-1], ast.Attribute) and c.args[-1].attr == stage]
-        if len(runs) != 1:
+        if len(runs) != 1 or not _obeyed(fns[name], runs[0]):
             return False
         if name == "dispatch":
             sends = _calls(fns[name], "provider", "send")
             if len(sends) != 1 or sends[0].lineno < runs[0].lineno:
                 return False
     return True
+
+
+def _text(node: ast.AST | None) -> str | None:
+    """A string literal, also when it is put together with + or an f-string without values."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _text(node.left), _text(node.right)
+        return None if left is None or right is None else left + right
+    if isinstance(node, ast.JoinedStr):
+        parts = [_text(v) for v in node.values]
+        return None if None in parts else "".join(parts)  # type: ignore[arg-type]
+    return None
+
+
+def _bound(tree: ast.AST) -> dict[str, str]:
+    """Local name -> what it was imported as: "os", "operator.attrgetter", "gate" (a deciding module or its export)."""
+    names: dict[str, str] = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                gate = a.name.split(".")[-1] in GATE_MODULES and a.asname
+                names[a.asname or a.name.split(".")[0]] = "gate" if gate else a.name if a.asname else a.name.split(".")[0]
+        elif isinstance(n, ast.ImportFrom):
+            source = (n.module or "").split(".")[-1]
+            for a in n.names:
+                gate = source in GATE_MODULES or a.name in GATE_MODULES
+                names[a.asname or a.name] = "gate" if gate else f"{n.module}.{a.name}"
+    return names
+
+
+def _bypasses(tree: ast.AST) -> set[str]:
+    names = _bound(tree)
+
+    def is_gate(node: ast.AST) -> bool:
+        while isinstance(node, (ast.Attribute, ast.Subscript)):
+            if isinstance(node, ast.Attribute) and re.fullmatch(r"core_os(?:\.\w+)*\.(\w+)", ast.unparse(node)) \
+                    and node.attr in GATE_MODULES:
+                return True
+            node = node.value
+        return isinstance(node, ast.Name) and names.get(node.id) == "gate"
+
+    found = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.ctx, (ast.Store, ast.Del)) and is_gate(n.value):
+            found.add("gate replaced at run time")
+        if isinstance(n, ast.Attribute):
+            if n.attr == "__dict__" and is_gate(n.value):
+                found.add("gate replaced at run time")
+            if n.attr in FORBIDDEN_ATTRS or (isinstance(n.value, ast.Name) and names.get(n.value.id) == "os"
+                                             and PROCESS_CALL.fullmatch(n.attr)):
+                found.add(f"network or process call {n.attr}")
+        if isinstance(n, ast.ImportFrom) and not n.level:
+            for a in n.names:
+                if a.name in FORBIDDEN_ATTRS or (n.module == "os" and PROCESS_CALL.fullmatch(a.name)):
+                    found.add(f"network or process call {a.name}")
+        if isinstance(n, ast.Call):
+            fn = n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else ""
+            if isinstance(n.func, ast.Name) and fn in DYNAMIC_CODE:
+                found.add(f"dynamic code {fn}")
+            if fn in ("setattr", "delattr", "vars") and n.args and is_gate(n.args[0]):
+                found.add("gate replaced at run time")
+            real = names.get(fn, fn).split(".")[-1]
+            if real in ("getattr", "attrgetter", "methodcaller") and any(_text(a) == "send" for a in n.args):
+                found.add("outbound call outside UPE")
+    return found
 
 
 def check_safety(errors: list[str], rel: dict[str, Path]) -> None:
@@ -229,6 +323,7 @@ def check_safety(errors: list[str], rel: dict[str, Path]) -> None:
             continue
         if r == "core_os/upe.py" and not _upe_runs_shield(tree):
             errors.append("R11 UPE must run the shield in authorize and dispatch, before provider.send")
+        errors.extend(f"R12 {what} in {r}" for what in sorted(_bypasses(tree)))
         for n in ast.walk(tree):
             mods = ([a.name for a in n.names] if isinstance(n, ast.Import) else
                     [n.module or ""] if isinstance(n, ast.ImportFrom) else [])

@@ -1,7 +1,7 @@
 {
   "sha256": {
     "core_os/safety_guard.py": "759037d43f88b8a02d42c50329fcd936e461b74cc4f05f65c00b5c798897cf94",
-    "core_os/shield.py": "4f43fb337a93ab94279ed7c1220d3d9d05c7379e1368447dc335ae1dbba2f030",
-    "core_os/upe.py": "aa75b9266df1711e66bb42dbaa02ef794723c8d7a9e7ce782bd0af486ed7cb68"
+    "core_os/shield.py": "4fa91fa246c3e0d8e9be18f353bde37d08db7fa69e138097c062a135cddeb622",
+    "core_os/upe.py": "297c2cb243a7156d1fdb07af679a782931c3a21a29489ce0e300d158a70d7cf2"
   }
 }
