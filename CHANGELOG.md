@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.4.1 - 2027-01-02 - Audit P2: adversarial shield proof (in review, stacked on PR #2)
+- tests/shield_adversarial_proof: real attacks on all four gates; 14 cracks found, each fixed after a failing test.
+- Kill switch is asked again inside the final transaction; its events are versioned on both EAC sides.
+- Stored job, lead country, domain suppression, UK free mailboxes and source_url are enforced in authorize.
+- Backup client and CLI: public https targets only, no header injection; CONTROL_API_ALLOW_PRIVATE opt-in.
+- Reaper always flushes before a kill and survives a hanging flush; NaN / infinite budgets hard-stop.
+- R11 / R12 catch process, asyncio, dynamic-code and run-time patching routes.
+- tools/live_smoke.py: read-only live check; live round-trip 16 checks with a hostile relay.
+
 ## 0.4.0 - 2026-12-31 - Master Shift wave 2: PR #19-#34 + security closure (in review, PR #2)
 - Clean snapshots of wave PRs #19-#34 (D5-MEGA, C2-MEGA, D1-ULTRA, C4-ULTRA, C5-MEGA, C1-ULTRA, D3-ULTRA, D1-5WAVE,
   D5-ULTRA, D4-ULTRA, D3-WAVE-2, C3-ULTRA, MASTER-SHIFT-P0, C4-SHIFT, C1-SHIFT-V2, C3-WAVE-2). Overlaps: #31 wins.
