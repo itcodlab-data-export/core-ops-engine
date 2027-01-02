@@ -40,8 +40,7 @@ def database_source(db: Database, tables: Iterable[str] | None = None) -> Source
     wanted = None if tables is None else set(tables)
 
     def dump() -> list[Item]:
-        with db.session() as conn:
-            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        with db.session(snapshot=True) as conn:  # REPEATABLE READ, READ ONLY (core_os.db.Database)
             conn.execute("SET LOCAL timezone = 'UTC'; SET LOCAL datestyle = 'ISO'; SET LOCAL client_encoding = 'UTF8'")
             schema: dict[str, list[tuple[str, str]]] = {}
             for row in conn.execute(_COLUMNS):

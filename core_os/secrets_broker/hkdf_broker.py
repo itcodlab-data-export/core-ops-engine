@@ -1,6 +1,6 @@
 """Rs 0 scoped HKDF secret broker (multi-tenant).
 
-- Root keys come only from the environment: ROOT_MASTER_KEY (key_version 1) and optional
+- Root keys come only from the environment: ROOT_MASTER_KEY_V1 or ROOT_MASTER_KEY (key_version 1) and optional
   ROOT_MASTER_KEY_V<n> (n >= 2) for rotation. Each is base64 of exactly 32 random bytes.
 - Fail closed when a root key is missing, malformed, weak (too few distinct bytes or a
   repeating pattern) or equal to BACKUP_MASTER_KEY.
@@ -94,7 +94,11 @@ class RootKeys:
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "RootKeys":
         env = os.environ if env is None else env
-        roots = {1: decode_key(ROOT_ENV, env.get(ROOT_ENV))}
+        # AUDIT-1: version 1 is ROOT_MASTER_KEY_V1 (the name wiring and the backup jobs use) or ROOT_MASTER_KEY
+        old, v1 = env.get(ROOT_ENV), env.get(ROOT_ENV + "_V1")
+        if old and v1 and not secrets.compare_digest(old.encode(), v1.encode()):
+            raise SecretsBrokerError(f"{ROOT_ENV} and {ROOT_ENV}_V1 are both set and differ")
+        roots = {1: decode_key(ROOT_ENV + "_V1" if v1 else ROOT_ENV, v1 or old)}
         for name, raw in env.items():
             m = _VERSIONED.match(name)
             if m and int(m.group(1)) >= 2:

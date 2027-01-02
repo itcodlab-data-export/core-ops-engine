@@ -16,20 +16,35 @@ from psycopg.rows import dict_row
 MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "migrations"
 
 
+STATEMENT_TIMEOUT_MS = 15_000  # same bound as db_repositories.connection_pool; lock waits count too
+MAX_STATEMENT_TIMEOUT_MS = 600_000
+
+
 class Database:
-    def __init__(self, dsn: str, connect_timeout: int = 10) -> None:
+    def __init__(self, dsn: str, connect_timeout: int = 10, *, statement_timeout_ms: int = STATEMENT_TIMEOUT_MS) -> None:
+        if (type(statement_timeout_ms) is not int or not 0 < statement_timeout_ms <= MAX_STATEMENT_TIMEOUT_MS):
+            raise ValueError("statement_timeout_ms must be an int in 1..600000")
         self._dsn = dsn
         self._connect_timeout = connect_timeout
+        self._statement_timeout_ms = statement_timeout_ms
 
     def __repr__(self) -> str:  # never print the DSN (may hold a password)
         return "Database(dsn=[REDACTED])"
 
     @contextmanager
-    def session(self) -> Iterator[psycopg.Connection]:
-        """One short transaction; commit on success, rollback on error, always close."""
+    def session(self, *, snapshot: bool = False) -> Iterator[psycopg.Connection]:
+        """One short transaction; commit on success, rollback on error, always close.
+
+        snapshot=True: one REPEATABLE READ, READ ONLY transaction (backups), bounded by MAX_STATEMENT_TIMEOUT_MS.
+        """
         conn = psycopg.connect(self._dsn, connect_timeout=self._connect_timeout, row_factory=dict_row)
         try:
+            if snapshot:
+                conn.isolation_level, conn.read_only = psycopg.IsolationLevel.REPEATABLE_READ, True
+            limit = MAX_STATEMENT_TIMEOUT_MS if snapshot else self._statement_timeout_ms
             with conn.transaction():
+                # transaction-local: a stuck statement or lock wait is cancelled instead of pinning the connection
+                conn.execute("SELECT set_config('statement_timeout', %s, TRUE)", (str(limit),))
                 yield conn
         finally:
             conn.close()

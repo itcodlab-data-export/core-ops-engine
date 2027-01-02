@@ -43,29 +43,43 @@ def _utc(epoch_s: float) -> datetime:
 
 
 class HitlApprovals:
-    """core_os.hitl.HitlGate as an ApprovalsPort. The gate has no list call, so ids come from its audit log."""
+    """core_os.hitl.HitlGate as an ApprovalsPort for one tenant (AUDIT-1: the D3 tenant check reaches the API).
 
-    def __init__(self, gate: Any) -> None:
-        self._gate = gate
+    The gate has no list call, so ids come from its audit log; tickets of other tenants are left out of the list
+    and read as unknown (404) for every action. There is no port without a tenant.
+    """
+
+    def __init__(self, gate: Any, *, tenant_id: str) -> None:
+        if not isinstance(tenant_id, str) or not tenant_id.strip():
+            raise ValueError("HitlApprovals needs the tenant of this control API")
+        self._gate, self._tenant = gate, tenant_id
+
+    def _mine(self, ticket_id: str) -> Any | None:
+        try:
+            return self._gate.get(ticket_id, tenant_id=self._tenant)
+        except Exception as exc:  # noqa: BLE001 - only "not this tenant's / unknown" is skipped
+            if type(exc).__name__ == "UnknownTicketError":
+                return None
+            raise
 
     def tickets(self) -> tuple[TicketReading, ...]:
         with _hitl():
             self._gate.sweep()  # past-deadline tickets are aborted before they are shown
-            found = [self._gate.get(e.ticket_id) for e in self._gate.audit.events if e.event == "OPENED"]
+            found = [t for t in (self._mine(e.ticket_id) for e in self._gate.audit.events if e.event == "OPENED") if t]
         return tuple(TicketReading(t.ticket_id, t.trigger.value, t.state.value, t.subject_ref, _utc(t.opened_at),
                                    _utc(t.deadline), t.reviewer) for t in reversed(found))
 
     def request_token(self, ticket_id: str, actor: str) -> str:
         with _hitl():
-            return self._gate.begin_review(ticket_id, reviewer=actor)
+            return self._gate.begin_review(ticket_id, reviewer=actor, tenant_id=self._tenant)
 
     def approve(self, ticket_id: str, token: str, actor: str) -> None:
         with _hitl():
-            self._gate.approve(ticket_id, token=token, reviewer=actor)
+            self._gate.approve(ticket_id, token=token, reviewer=actor, tenant_id=self._tenant)
 
     def abort(self, ticket_id: str, actor: str, reason: str) -> bool:
         with _hitl():
-            self._gate.abort(ticket_id, actor=actor, reason=reason)
+            self._gate.abort(ticket_id, actor=actor, reason=reason, tenant_id=self._tenant)
             return ticket_id not in self._gate.pending_releases()
 
 
