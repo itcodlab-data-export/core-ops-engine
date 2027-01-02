@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## 0.4.1 - 2027-01-02 - Audit P2: adversarial shield proof (in review, stacked on PR #2)
+## 0.4.2 - 2027-01-02 - Audit P2: adversarial shield proof (in review, stacked on AUDIT-1 (PR #3))
 - tests/shield_adversarial_proof: real attacks on all four gates; 14 cracks found, each fixed after a failing test.
 - Kill switch is asked again inside the final transaction; its events are versioned on both EAC sides.
 - Stored job, lead country, domain suppression, UK free mailboxes and source_url are enforced in authorize.
@@ -8,6 +8,17 @@
 - Reaper always flushes before a kill and survives a hanging flush; NaN / infinite budgets hard-stop.
 - R11 / R12 catch process, asyncio, dynamic-code and run-time patching routes.
 - tools/live_smoke.py: read-only live check; live round-trip 16 checks with a hostile relay.
+- Merged with AUDIT-1: its env-var contract lists the two new names; live smoke reads EAC_WORKER_URL.
+
+## 0.4.1 - 2027-01-02 - AUDIT-1 micro-level system audit (in review, stacked on PR #2)
+- P1: HITL approvals port is tenant-bound; engine DB sessions carry a 15 s statement_timeout (backups: snapshot
+  session, 10 min); STATE.md no longer lists legacy env names as go-live needs.
+- P2: HKDF broker reads ROOT_MASTER_KEY_V1; control API EAC client reads only its given env; EAC clock-skew cases
+  resolve now at run time. Go-Live env-var contract in docs/handoffs/audit_p1_micro_system_report.md, locked by test.
+- New locks: 32 workers on default max_connections=100, kill switch under 32 workers, 1,000-login flood, 33 SSRF
+  payloads, 3x migration apply with no drift, atomic failed migration.
+- Tests: pytest 7041 (+107), hygiene 244, eac-worker 34 + live round-trip 8/8, kv-cache-worker 402, dashboard 99;
+  0 failed / 0 skipped / 0 xfailed.
 
 ## 0.4.0 - 2026-12-31 - Master Shift wave 2: PR #19-#34 + security closure (in review, PR #2)
 - Clean snapshots of wave PRs #19-#34 (D5-MEGA, C2-MEGA, D1-ULTRA, C4-ULTRA, C5-MEGA, C1-ULTRA, D3-ULTRA, D1-5WAVE,

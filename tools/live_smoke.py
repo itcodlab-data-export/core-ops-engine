@@ -25,7 +25,7 @@ from core_os.eac import HttpEACClient, verdict_of  # noqa: E402
 from core_os.kv_cache_writer.store import namespace_problem  # noqa: E402
 from core_os.ops_cli.http_wire import HttpWire  # noqa: E402
 
-REQUIRED = ("DATABASE_URL", "CORE_OS_EAC_URL", "EAC_SYNC_TOKEN", "EAC_REVALIDATE_TOKEN", "EAC_ATTEST_KEY",
+REQUIRED = ("DATABASE_URL", "EAC_WORKER_URL", "EAC_SYNC_TOKEN", "EAC_REVALIDATE_TOKEN", "EAC_ATTEST_KEY",
             "EAC_ALLOWED_ORIGINS", "CONTROL_API_URL", "CONTROL_API_LOCKOUT_KEY", "KV_NAMESPACE_ID")
 CUTOVER = ("python tools/live_smoke.py", "python -m core_os.wiring.preflight_check", "python -m core_os.dr_storage.dr_verifier --from drive",
            "cd apps/eac-worker && npx wrangler deploy --dry-run", "cd tests/e2e && npx playwright test --config playwright.live.config.ts")
@@ -54,7 +54,7 @@ def check_database(dsn: str) -> str:
 
 
 def check_eac(env: Mapping[str, str]) -> str:
-    client = HttpEACClient(env["CORE_OS_EAC_URL"], env["EAC_SYNC_TOKEN"], env["EAC_REVALIDATE_TOKEN"],
+    client = HttpEACClient(env["EAC_WORKER_URL"], env["EAC_SYNC_TOKEN"], env["EAC_REVALIDATE_TOKEN"],
                            attest_keys={env.get("EAC_ATTEST_KID", "k1"): env["EAC_ATTEST_KEY"]},
                            allowed_origins=env["EAC_ALLOWED_ORIGINS"].split(","), allow_loopback=False)
     if verdict_of(client.revalidate({})) != ("DENY", "BAD_REQUEST"):  # an empty question reads nothing

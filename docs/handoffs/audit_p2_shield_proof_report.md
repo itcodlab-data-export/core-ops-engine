@@ -1,7 +1,8 @@
 # Audit P2: adversarial proof of the 4-gate shield, and live smoke
 
-Branch `audit/p2-shield-proof-and-smoke`, stacked on PR #2 (`feat/master-shift-wave2-ultra-p0-integration`): PR #1 and
-PR #2 were both open when this started and are untouched. Nothing is deployed and nothing was sent.
+Branch `audit/p2-shield-proof-and-smoke`, stacked on AUDIT-1 (PR #3, `audit/p1-micro-system-audit`), which was
+merged into this branch. PR #1, #2 and #3 stay open and are untouched. Variable names: the contract table in
+`audit_p1_micro_system_report.md`. Nothing is deployed and nothing was sent.
 Suite: `tests/shield_adversarial_proof/` (runs in the `python` CI job). Each regression was written and seen failing
 before its fix; the failing versions are the first commit of this branch.
 
@@ -67,7 +68,7 @@ race; fencing (31 stale workers, 1 send); 0 blind retries; lockout of A only; Ne
 | Suite | Passed |
 |---|---|
 | `tests/shield_adversarial_proof` | 767 |
-| full pytest, Postgres 16, `max_connections=100` | 7705 |
+| full pytest with AUDIT-1 merged, Postgres 16, `max_connections=100` | 7812 |
 | both leak gates, strict | 244 |
 | EAC Worker vitest + tsc | 38 |
 | live Worker round-trip | 16 / 16 |

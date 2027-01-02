@@ -77,11 +77,9 @@ def create_control_app(env: Mapping[str, str] | None = None) -> Any:
     tenant = source.get("CONTROL_TENANT_ID", "")
     if not tenant:
         raise repo_errors.RepositoryNotConfiguredError("CONTROL_TENANT_NOT_CONFIGURED")
-    eac_env = [source.get(n, "") for n in ("EAC_WORKER_URL", "EAC_SYNC_TOKEN", "EAC_REVALIDATE_TOKEN")]
     auth = AuthConfig.from_env(source)
     prefixes = {role: digest.hex()[:12] for role, digest in auth.digests.items()}
-    app = create_app(build_control_services(conns, tenant, prefixes, HttpEACClient(*eac_env) if all(eac_env) else None),
-                     auth)
+    app = create_app(build_control_services(conns, tenant, prefixes, eac_client_from(source)), auth)
     key = source.get("CONTROL_API_LOCKOUT_KEY", "").encode()
     if len(key) < MIN_LOCKOUT_KEY_BYTES:
         raise repo_errors.RepositoryNotConfiguredError("LOCKOUT_KEY_NOT_CONFIGURED")
@@ -90,6 +88,18 @@ def create_control_app(env: Mapping[str, str] | None = None) -> Any:
                        is_valid_token=lambda token: _token_valid(auth, token), trusted_proxies=proxies)
     app.add_middleware(RateLimitMiddleware)  # added last, so it runs first (write budgets)
     return app
+
+
+def eac_client_from(source: Mapping[str, str]) -> HttpEACClient | None:
+    """AUDIT-1: every EAC value comes from the same env as the rest of the app (not partly from os.environ)."""
+    url, sync, reval = (source.get(n, "") for n in ("EAC_WORKER_URL", "EAC_SYNC_TOKEN", "EAC_REVALIDATE_TOKEN"))
+    if not (url and sync and reval):
+        return None
+    key = source.get("EAC_ATTEST_KEY", "")
+    return HttpEACClient(url, sync, reval, attest_keys={source.get("EAC_ATTEST_KID", "k1"): key} if key else {},
+                         allowed_origins=source.get("EAC_ALLOWED_ORIGINS", "").split(","),
+                         tenant_id=source.get("EAC_TENANT_ID", "default"),
+                         allow_loopback=source.get("EAC_ALLOW_LOOPBACK_TEST") == "1")
 
 
 def _token_valid(auth: Any, token: str) -> bool:

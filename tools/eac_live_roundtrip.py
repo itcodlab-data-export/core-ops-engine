@@ -15,6 +15,7 @@ import secrets
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 from contextlib import contextmanager
@@ -32,8 +33,9 @@ SYNC, REVAL = "rt-sync-" + secrets.token_hex(12), "rt-reval-" + secrets.token_he
 KEY = "rt-attest-" + secrets.token_hex(20)
 
 
-def start(port: int, key: str | None) -> subprocess.Popen:
+def start(port: int, key: str | None, state: str) -> subprocess.Popen:
     args = ["npx", "wrangler", "dev", "--local", "--ip", "127.0.0.1", "--port", str(port), "--log-level", "error",
+            "--persist-to", state,  # fresh per run: a kill switch left ON by the last run must not decide this one
             "--var", f"EAC_SYNC_TOKEN:{SYNC}", "--var", f"EAC_REVALIDATE_TOKEN:{REVAL}", "--var", "EAC_ATTEST_KID:k1"]
     if key:
         args += ["--var", f"EAC_ATTEST_KEY:{key}"]
@@ -111,8 +113,13 @@ def relay(upstream: str, attack: str):
 
 
 def main() -> int:
+    with tempfile.TemporaryDirectory(prefix="eac-roundtrip-") as state:
+        return run(state)
+
+
+def run(state: str) -> int:
     results: list[tuple[str, bool]] = []
-    proc = start(8787, KEY)
+    proc = start(8787, KEY, state)
     try:
         base = "http://127.0.0.1:8787"
         good = client(base, attest_key=KEY)
@@ -147,7 +154,7 @@ def main() -> int:
         results.append(("stale kill-switch OFF after a newer ON -> DENY", good.revalidate(ask)["reason"] == "KILL_SWITCH"))
     finally:
         stop(proc)
-    proc = start(8788, None)
+    proc = start(8788, None, state)
     try:
         keyless = client("http://127.0.0.1:8788", attest_key=KEY)
         results.append(("worker without attest key -> 503 -> HOLD", refused(lambda: keyless.revalidate({"job_id": "j1"}))))

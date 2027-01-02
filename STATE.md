@@ -6,9 +6,10 @@ Done: slice 2, shield pipeline (CORE-009..CORE-014).
 Done: public-repo migration: fresh history, fail-closed runtime config, hygiene gate, hardened CI.
 In review: Master Shift wave 1 (CORE-015..CORE-026 plus MEGA follow-ups) as PR #1, not merged.
 In review: Master Shift wave 2 (ULTRA / SHIFT / C3-WAVE-2 follow-ups + security closure) as PR #2, stacked on PR #1.
-In review: Audit P2 (shield proof, 14 cracks fixed, live smoke tool) as PR [AUDIT-2], stacked on PR #2.
+In review: AUDIT-1 micro-level audit fixes, as PR #3, stacked on PR #2 (report in docs/handoffs).
+In review: Audit P2 (shield proof, 14 cracks fixed, live smoke tool) as PR #4, stacked on PR #3.
 Tests: 0 failed / 0 skipped / 0 xfailed (counts in CHANGELOG).
-Next: owner review; merge PR #1, PR #2, then AUDIT-2; then the activation steps below.
+Next: owner review; merge PR #1, #2, #3, then #4; then the activation steps below.
 
 ## Master Shift wave 2 (PR #2)
 - Clean file snapshots of the old wave PRs #19-#34 (no history). Left out by scope: warm-up networks, spintax,
@@ -57,6 +58,7 @@ Next: owner review; merge PR #1, PR #2, then AUDIT-2; then the activation steps 
 - CORE-008 four chaos suites
 
 ## Not deployed (by design)
-- No database, Worker or secret exists for this repo. Deploy needs, supplied privately at runtime:
-  CORE_OS_DB_DSN, CORE_OS_EAC_URL, EAC_SYNC_TOKEN, EAC_REVALIDATE_TOKEN, INBOUND_SIGNING_KEY,
-  ROOT_MASTER_KEY_V1, BACKUP_MASTER_KEY, CORE_OS_POLICY_PATH.
+- No database, Worker or secret exists for this repo. Deploy needs are supplied privately at runtime.
+- The exact names per component (engine wiring, control API, EAC Worker, KV Worker, DR jobs) are the Go-Live
+  env-var contract in docs/handoffs/audit_p1_micro_system_report.md, locked by tests/audit_p1/test_env_contract.py.
+  The engine and the control API read NEON_DSN and EAC_WORKER_URL; core_os/config.py names are legacy, unused.

@@ -34,7 +34,7 @@ def test_half_a_configuration_is_a_failure_not_a_sandbox(capsys):
 
 def test_a_full_but_unreachable_configuration_fails_and_shows_no_value(capsys):
     values = {name: SECRET for name in live_smoke.REQUIRED}
-    values |= {"DATABASE_URL": f"host=127.0.0.1 port=1 connect_timeout=1 password={SECRET}", "CORE_OS_EAC_URL": "https://eac.example",
+    values |= {"DATABASE_URL": f"host=127.0.0.1 port=1 connect_timeout=1 password={SECRET}", "EAC_WORKER_URL": "https://eac.example",
                "EAC_ALLOWED_ORIGINS": "https://other.example", "CONTROL_API_URL": "https:" + "//10.0.0.1"}
     assert live_smoke.main(values) == 1
     out = capsys.readouterr().out
