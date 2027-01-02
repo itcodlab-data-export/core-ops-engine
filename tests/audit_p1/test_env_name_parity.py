@@ -29,3 +29,23 @@ def test_two_different_version_1_keys_fail_closed():
 def test_no_version_1_key_fails_closed():
     with pytest.raises(SecretsBrokerError):
         RootKeys.from_env({"ROOT_MASTER_KEY_V2": KEY_A})
+
+
+# ---- the control API builds its EAC client from the env it was given, not from the process env ----
+from core_os.db_repositories import api_bridge  # noqa: E402
+
+BASE = "https://eac.example.com"
+GIVEN = {"EAC_WORKER_URL": BASE, "EAC_SYNC_TOKEN": "sync-token-" + "s" * 24, "EAC_REVALIDATE_TOKEN": "reval-token-" + "r" * 24,
+         "EAC_ATTEST_KEY": "attest-key-" + "a" * 32, "EAC_ATTEST_KID": "k2", "EAC_ALLOWED_ORIGINS": BASE,
+         "EAC_TENANT_ID": "tenant-a"}
+
+
+def test_eac_client_reads_the_given_env(monkeypatch):
+    for name in ("EAC_ATTEST_KEY", "EAC_ATTEST_KID", "EAC_ALLOWED_ORIGINS", "EAC_TENANT_ID", "EAC_ALLOW_LOOPBACK_TEST"):
+        monkeypatch.delenv(name, raising=False)
+    client = api_bridge.eac_client_from(GIVEN)
+    assert client._trusted is True and set(client._keys) == {"k2"} and client._tenant == "tenant-a"
+
+
+def test_eac_client_is_absent_without_its_three_values():
+    assert api_bridge.eac_client_from({k: v for k, v in GIVEN.items() if k != "EAC_SYNC_TOKEN"}) is None
