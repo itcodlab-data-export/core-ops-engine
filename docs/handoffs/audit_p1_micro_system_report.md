@@ -133,4 +133,20 @@ Required = the component refuses to start or refuses every call without it. `<N>
 
 ## Fresh verification
 
-Counts are filled in by the final run (see the PR description and the CHANGELOG entry).
+Run on the final code (PostgreSQL 16.16, default max_connections=100; Node 22):
+
+| Suite | Result |
+|-------|--------|
+| pytest, full (real Postgres, incl. 32-worker suites) | 7041 passed, 0 failed, 0 skipped, 0 xfailed (baseline 6934 + 107 new) |
+| Hygiene: public gate + hygiene v2, strict | 244 passed, 0 skipped |
+| check_pr_rules.py | R1-R12 OK |
+| EAC Worker: tsc + vitest | tsc OK, 34 passed |
+| EAC live Worker <-> Python signed round-trip | 8/8 passed |
+| KV Worker: tsc + vitest | tsc OK, 402 passed |
+| Dashboard: typegen + tsc + vitest + anti-slop + next build | OK, 99 passed, 0 findings, build OK |
+| Playwright desktop 1440x900 + mobile 375x812 + live smoke | GitHub Actions only (browser download blocked in the audit sandbox) |
+
+## Verdict
+
+GO for Prompt 2 (live production smoke test), once the CI run of this PR is 7/7 green and the owner has set the
+variables of the contract above. Nothing was deployed and no live secret was touched by this audit.

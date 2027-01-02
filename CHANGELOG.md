@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.4.1 - 2027-01-02 - AUDIT-1 micro-level system audit (in review, stacked on PR #2)
+- P1: HITL approvals port is tenant-bound; engine DB sessions carry a 15 s statement_timeout (backups: snapshot
+  session, 10 min); STATE.md no longer lists legacy env names as go-live needs.
+- P2: HKDF broker reads ROOT_MASTER_KEY_V1; control API EAC client reads only its given env; EAC clock-skew cases
+  resolve now at run time. Go-Live env-var contract in docs/handoffs/audit_p1_micro_system_report.md, locked by test.
+- New locks: 32 workers on default max_connections=100, kill switch under 32 workers, 1,000-login flood, 33 SSRF
+  payloads, 3x migration apply with no drift, atomic failed migration.
+- Tests: pytest 7041 (+107), hygiene 244, eac-worker 34 + live round-trip 8/8, kv-cache-worker 402, dashboard 99;
+  0 failed / 0 skipped / 0 xfailed.
+
 ## 0.4.0 - 2026-12-31 - Master Shift wave 2: PR #19-#34 + security closure (in review, PR #2)
 - Clean snapshots of wave PRs #19-#34 (D5-MEGA, C2-MEGA, D1-ULTRA, C4-ULTRA, C5-MEGA, C1-ULTRA, D3-ULTRA, D1-5WAVE,
   D5-ULTRA, D4-ULTRA, D3-WAVE-2, C3-ULTRA, MASTER-SHIFT-P0, C4-SHIFT, C1-SHIFT-V2, C3-WAVE-2). Overlaps: #31 wins.
